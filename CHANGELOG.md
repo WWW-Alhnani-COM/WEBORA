@@ -1,3 +1,18 @@
+## Unreleased — Database-backed notifications and reports
+
+- Added administrator notifications stored in PostgreSQL through the existing Records JSONB resource store.
+- Automatically creates an administrator notification when a customer account is registered.
+- Added a protected notifications feed and an action to mark notifications as read, with audit logging.
+- Added a live reports summary endpoint for orders, customers, service requests, subscriptions, invoices, payments, and confirmed payment totals.
+- Connected the administration workspace notifications and reports screens to the new API endpoints.
+- Reports reflect only records currently stored in the database; they do not fabricate missing order/payment activity.
+
+### Scope and validation
+
+- No outbound email, SMS, push notification provider, or payment gateway was configured.
+- Confirmed-payment totals include payment records whose status is paid, succeeded, or confirmed and whose amount/total field is numeric.
+- Automated CI and production deployment validation are pending this pull request.
+
 ## Unreleased — PostgreSQL image uploads and published template catalog
 
 - Added authenticated image upload for product photos using the existing PostgreSQL Records JSONB table; uploads are limited to 4 MB and JPG, PNG, or WebP with signature validation.
