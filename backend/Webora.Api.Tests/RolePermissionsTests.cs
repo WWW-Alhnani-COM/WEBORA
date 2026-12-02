@@ -4,69 +4,75 @@ using Xunit;
 
 namespace Webora.Api.Tests;
 
-public sealed class RolePermissionsTests
+public sealed class SoleAdministratorTests
 {
+    private const string AdminEmail = "webora@admin.com";
+
+    [Fact]
+    public void ConfiguredAdmin_WithSuperAdminRole_IsTheOnlyAdministrator()
+    {
+        var principal = Principal(AdminEmail, "super_admin");
+        Assert.True(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+    }
+
+    [Fact]
+    public void DifferentEmail_IsDeniedEvenWhenItHasSuperAdminRole()
+    {
+        var principal = Principal("someone@example.com", "super_admin");
+        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+    }
+
     [Theory]
-    [InlineData("super_admin", "catalog.read")]
-    [InlineData("super_admin", "catalog.write")]
-    [InlineData("super_admin", "orders.read")]
-    [InlineData("super_admin", "content.write")]
-    [InlineData("super_admin", "reports.read")]
-    [InlineData("super_admin", "roles.manage")]
-    [InlineData("super_admin", "audit.read")]
-    [InlineData("super_admin", "settings.write")]
-    public void SuperAdmin_HasEveryAdministrativePermission(string role, string permission)
+    [InlineData("catalog_manager")]
+    [InlineData("sales_manager")]
+    [InlineData("support_agent")]
+    [InlineData("content_editor")]
+    [InlineData("customer")]
+    public void LegacyAndCustomerRoles_CannotAccessAdministration(string role)
     {
-        Assert.True(HasPermission(role, permission));
-    }
-
-    [Theory]
-    [InlineData("catalog_manager", "catalog.read", true)]
-    [InlineData("catalog_manager", "catalog.write", true)]
-    [InlineData("catalog_manager", "orders.read", false)]
-    [InlineData("sales_manager", "orders.read", true)]
-    [InlineData("sales_manager", "sales.read", true)]
-    [InlineData("sales_manager", "customers.read", true)]
-    [InlineData("sales_manager", "catalog.write", false)]
-    [InlineData("support_agent", "support.read", true)]
-    [InlineData("support_agent", "support.write", true)]
-    [InlineData("support_agent", "customers.read", true)]
-    [InlineData("support_agent", "orders.read", false)]
-    [InlineData("content_editor", "content.read", true)]
-    [InlineData("content_editor", "content.write", true)]
-    [InlineData("content_editor", "catalog.write", false)]
-    public void SpecialistRoles_ReceiveOnlyTheirMappedPermissions(string role, string permission, bool expected)
-    {
-        Assert.Equal(expected, HasPermission(role, permission));
+        var principal = Principal(AdminEmail, role);
+        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+        Assert.False(RolePermissions.IsAdminRole(role));
+        Assert.Empty(RolePermissions.For(role));
     }
 
     [Fact]
-    public void UnknownRole_IsNotAnAdminRole_AndReceivesNoPermissions()
+    public void MissingConfiguredAdminEmail_DeniesAllAdministration()
     {
-        var principal = Principal("customer");
-        Assert.False(RolePermissions.IsAdminRole("customer"));
-        Assert.False(RolePermissions.HasPermission(principal, "catalog.read"));
-        Assert.Empty(RolePermissions.For("customer"));
+        Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "super_admin"), null));
+        Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "super_admin"), ""));
     }
 
     [Fact]
-    public void PrincipalWithoutRole_ReceivesNoPermissions()
+    public void OnlySuperAdminRoleIsRecognized()
     {
-        var principal = new ClaimsPrincipal(new ClaimsIdentity());
-        Assert.False(RolePermissions.HasPermission(principal, "catalog.read"));
+        Assert.True(RolePermissions.IsAdminRole("super_admin"));
+        Assert.True(RolePermissions.IsAdminRole("SUPER_ADMIN"));
+        Assert.False(RolePermissions.IsAdminRole("catalog_manager"));
+        Assert.False(RolePermissions.IsAdminRole("sales_manager"));
+        Assert.False(RolePermissions.IsAdminRole("support_agent"));
+        Assert.False(RolePermissions.IsAdminRole("content_editor"));
     }
 
     [Fact]
-    public void PermissionComparison_IsCaseInsensitive()
+    public void SoleAdministratorHasWildcardPermission()
     {
-        Assert.True(HasPermission("catalog_manager", "CATALOG.READ"));
+        Assert.Equal(new[] { "*" }, RolePermissions.For("super_admin"));
+        Assert.True(RolePermissions.HasPermission(Principal(AdminEmail, "super_admin"), "catalog.write"));
+        Assert.False(RolePermissions.HasPermission(Principal(AdminEmail, "customer"), "catalog.write"));
     }
 
-    private static bool HasPermission(string role, string permission) =>
-        RolePermissions.HasPermission(Principal(role), permission);
+    [Fact]
+    public void PrincipalWithoutRole_IsDenied()
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Email, AdminEmail)],
+            authenticationType: "AutomatedTests"));
+        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+    }
 
-    private static ClaimsPrincipal Principal(string role) =>
+    private static ClaimsPrincipal Principal(string email, string role) =>
         new(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, "automated-test-user"), new Claim(ClaimTypes.Role, role)],
+            [new Claim(ClaimTypes.Email, email), new Claim(ClaimTypes.Role, role)],
             authenticationType: "AutomatedTests"));
 }
