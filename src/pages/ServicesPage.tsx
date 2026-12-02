@@ -10,5 +10,4 @@ export function ServicesPage() {
       </div>
     </section>}
   )
-  )
 }
