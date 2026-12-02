@@ -68,6 +68,10 @@ builder.Services.AddAuthorization(o =>
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+// Serve the storefront from the API origin so browser authentication cookies remain first-party.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))
@@ -104,7 +108,6 @@ app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> logger, Can
         return Results.Json(new { status = "unhealthy", database = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
-app.MapGet("/", () => Results.Ok(new { service = "WEBORA API", version = "v1", status = "ready" }));
 
 app.MapGet("/api/v1/catalog/categories", async (AppDbContext db) =>
 {
@@ -376,6 +379,26 @@ app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPassw
         return Results.Problem("تم تغيير كلمة المرور، لكن تعذر تسجيل استهلاك رمز الاستعادة. أوقف ADMIN_PASSWORD_RECOVERY_TOKEN فوراً في Render.");
     return Results.Ok(new { status = "password_reset", message = "تم تحديث كلمة مرور المدير. أزل ADMIN_PASSWORD_RECOVERY_TOKEN من إعدادات Render الآن." });
 }).AllowAnonymous();
+
+app.MapFallback(async context =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+    var indexPath = Path.Combine(webRoot, "index.html");
+    if (!File.Exists(indexPath))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    context.Response.ContentType = "text/html; charset=utf-8";
+    await context.Response.SendFileAsync(indexPath);
+});
 
 app.Run();
 
