@@ -26,6 +26,7 @@ type Props = {
   t: (arabic: string, english: string) => string
   money: (amount: number) => string
   onViewAll?: () => void
+  onCountChange?: (count: number) => void
 }
 
 const statusLabels: Record<string, [string, string]> = {
@@ -50,7 +51,7 @@ function formatDate(value: string, ar: boolean) {
   return new Intl.DateTimeFormat(ar ? 'ar-SA' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
-export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll }: Props) {
+export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, onCountChange }: Props) {
   const [orders, setOrders] = useState<CustomerOrder[]>([])
   const [selected, setSelected] = useState<CustomerOrder | null>(null)
   const [loading, setLoading] = useState(true)
@@ -62,7 +63,9 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll }
     setError('')
     try {
       const response = await api.get<{ data: CustomerOrder[] }>('/api/v1/customer/orders')
-      setOrders(Array.isArray(response.data?.data) ? response.data.data : [])
+      const loadedOrders = Array.isArray(response.data?.data) ? response.data.data : []
+      setOrders(loadedOrders)
+      onCountChange?.(loadedOrders.length)
     } catch (cause) {
       setError(cause instanceof ApiError && cause.status === 401
         ? t('انتهت جلستك. سجّل الدخول مجدداً لعرض طلباتك.', 'Your session expired. Sign in again to view your orders.')
@@ -110,7 +113,7 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll }
         <h4>{t('المنتجات والخدمات', 'Items')}</h4>
         {(order.items ?? []).length === 0 ? <p>{t('لا توجد تفاصيل عناصر مسجلة لهذا الطلب.', 'No line items are recorded for this order.')}</p> : (order.items ?? []).map((item, index) => <div className="customer-order-line" key={index}>
           <div><strong>{item.name}</strong><span>{t('الكمية', 'Qty')}: {item.quantity}</span></div>
-          <b>{money(item.total ?? item.unitPrice ?? 0)}</b>
+          <b>{money(item.total ?? (item.unitPrice ?? 0) * item.quantity)}</b>
         </div>)}
       </div>
       <div className="customer-order-total">
