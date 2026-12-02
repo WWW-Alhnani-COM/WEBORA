@@ -1,3 +1,17 @@
+## Unreleased — Catalog categories and EF Core migration baseline
+
+- Added an EF Core migration baseline compatible with the existing WEBORA Identity and JSONB Records schema.
+- Added an idempotent migration that creates the five approved catalog categories as draft records, preserving existing category records with matching slugs.
+- Kept the products catalog empty; no template names, prices, images, or inventory were fabricated.
+- Kept services empty until the service catalog and its commercial details are approved.
+- Added startup migration execution after the existing schema bootstrap so current deployments retain their data while EF begins tracking incremental migrations.
+
+### Migration and validation notes
+
+- Existing Records, Identity users, roles, and audit logs are not intentionally deleted or rewritten by these migrations.
+- The five new categories are drafts and are not exposed by public catalog endpoints until published.
+- Production database connectivity and migration execution must be verified after deployment; no live database mutation is claimed by this source change.
+
 ## Unreleased — Customer registration and authentication
 
 - Implemented PostgreSQL-backed customer registration, sign-in, session restoration, and sign-out using ASP.NET Core Identity.

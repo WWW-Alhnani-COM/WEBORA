@@ -173,7 +173,11 @@ app.MapGet("/api/v1/catalog/products/{slug}", async (string slug, AppDbContext d
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    // Preserve the existing EnsureCreated-based production schema, then let EF track
+    // the baseline and apply incremental migrations. EnsureCreated is a no-op when
+    // the current database already contains tables.
     await db.Database.EnsureCreatedAsync();
+    await db.Database.MigrateAsync();
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     if (!await roles.RoleExistsAsync(RolePermissions.SoleAdminRole))
         await roles.CreateAsync(new IdentityRole(RolePermissions.SoleAdminRole));
