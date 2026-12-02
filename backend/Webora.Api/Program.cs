@@ -58,7 +58,7 @@ builder.Services.AddAuthorization(o =>
     {
         "catalog.read", "catalog.write", "orders.read", "sales.read", "customers.read",
         "support.read", "support.write", "content.read", "content.write", "reports.read",
-        "roles.manage", "audit.read", "settings.read", "settings.write"
+        "audit.read", "settings.read", "settings.write"
     })
     {
         o.AddPolicy("Permission:" + permission, p => p.RequireAuthenticatedUser()
