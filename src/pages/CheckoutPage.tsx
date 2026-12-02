@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
 import { weboraHostedCheckout } from '../lib/payments/checkout'
+import { api, apiPaths } from '../lib/api'
 import type { CheckoutSessionRequest } from '../lib/payments/types'
 
 type ContactForm = {
@@ -20,12 +21,45 @@ const initialContact: ContactForm = {
 }
 
 export function CheckoutPage() {
-  const { page, ar, t, cart, money, total, navigate } = useStorefront()
+  const { page, ar, t, cart, money, total, navigate, setCart } = useStorefront()
   const [contact, setContact] = useState<ContactForm>(initialContact)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [returnStatus, setReturnStatus] = useState<'checking' | 'paid' | 'pending' | 'failed' | null>(null)
+
+  useEffect(() => {
+    if (page !== 'checkout') return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('payment') !== 'return') return
+    const sessionId = params.get('session_id')
+    if (!sessionId) { setReturnStatus('failed'); return }
+    let active = true
+    setReturnStatus('checking')
+    api.get<{ status: 'paid' | 'pending' | 'failed' }>(apiPaths.payments.status(sessionId))
+      .then(result => {
+        if (!active) return
+        const status = result.data?.status
+        if (status === 'paid') { setReturnStatus('paid'); setCart([]) }
+        else if (status === 'pending') setReturnStatus('pending')
+        else setReturnStatus('failed')
+      })
+      .catch(() => { if (active) setReturnStatus('failed') })
+    return () => { active = false }
+  }, [page, setCart])
 
   if (page !== 'checkout') return null
+
+  if (returnStatus) return (
+    <section className="page-section narrow-page">
+      <div className="page-heading"><div className="eyebrow"><span />{t('حالة الدفع','PAYMENT STATUS')}</div><h1>{t('تحديث حالة طلبك','Updating your order')}</h1></div>
+      <div className={returnStatus === 'failed' ? 'payment-result payment-result-error' : 'payment-result'} role={returnStatus === 'failed' ? 'alert' : 'status'}>
+        {returnStatus === 'checking' && <><span className="payment-result-mark">…</span><h2>{t('جارٍ التحقق من حالة الدفع','Verifying payment status')}</h2><p>{t('نراجع حالة العملية مع خادم الطلبات.','We are checking the transaction with the order service.')}</p></>}
+        {returnStatus === 'paid' && <><span className="payment-result-mark">✓</span><h2>{t('تم تأكيد الدفع','Payment confirmed')}</h2><p>{t('تم تحديث حالة طلبك بنجاح. يمكنك متابعة تفاصيل الطلب من حسابك.','Your order has been updated. You can follow its details from your account.')}</p><button className="button button-dark" onClick={() => navigate('account')}>{t('الانتقال إلى حسابي','Go to my account')} ↗</button></>}
+        {returnStatus === 'pending' && <><span className="payment-result-mark">◷</span><h2>{t('العملية قيد المعالجة','Payment is processing')}</h2><p>{t('لم يصل التأكيد النهائي بعد. يمكنك مراجعة حسابك بعد قليل.','Final confirmation has not arrived yet. Please check your account again shortly.')}</p><button className="button button-light" onClick={() => setReturnStatus(null)}>{t('العودة إلى الطلب','Return to checkout')}</button></>}
+        {returnStatus === 'failed' && <><span className="payment-result-mark">!</span><h2>{t('تعذر التحقق من العملية','Unable to verify payment')}</h2><p>{t('لم نتمكن من تأكيد حالة العملية. لا تعاود الدفع قبل مراجعة حالة الطلب أو التواصل مع الدعم.','We could not verify the transaction. Do not retry payment until you review the order status or contact support.')}</p><button className="button button-dark" onClick={() => navigate('account')}>{t('الانتقال إلى حسابي','Go to my account')} ↗</button></>}
+      </div>
+    </section>
+  )
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -38,7 +72,7 @@ export function CheckoutPage() {
         customer: contact,
         items: cart.map(({ id, name, price, qty, kind }) => ({ id, name, price, qty, kind })),
         currency: 'SAR',
-        successUrl: window.location.origin + '/account?checkout=success',
+        successUrl: window.location.origin + '/checkout?payment=return&session_id={SESSION_ID}',
         cancelUrl: window.location.origin + '/cart?checkout=cancelled',
         locale: ar ? 'ar' : 'en',
       }
