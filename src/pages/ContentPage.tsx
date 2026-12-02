@@ -3,7 +3,7 @@ import { useStorefront } from '../state/StorefrontContext'
 export function ContentPage() {
   const { page,ar,t } = useStorefront()
   return (
-    {page !== 'home' && page !== 'templates' && page !== 'services' && page !== 'hosting' && page !== 'account' && page !== 'cart' && page !== 'checkout' && <section className="page-section narrow-page">
+    page !== 'home' && page !== 'templates' && page !== 'services' && page !== 'hosting' && page !== 'account' && page !== 'cart' && page !== 'checkout' && <section className="page-section narrow-page">
       <div className="page-heading"><div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
         <h1>{({
           about: t('من نحن','About WEBORA'),
@@ -35,5 +35,6 @@ export function ContentPage() {
       : page === 'blog' ? <div className="empty-state"><h2>{t('لا توجد مقالات منشورة بعد','No articles published yet')}</h2><p>{t('سيتم ربط هذه الصفحة بنظام إدارة المحتوى لاحقاً.','This page will be connected to the content management system later.')}</p></div>
       : <div className="static-content-panel"><p>{t('هذه صفحة هيكلية ضمن الواجهة الأمامية. يجب مراجعة النص القانوني واعتماده قبل الإطلاق الفعلي.','This is a frontend placeholder. Legal copy must be reviewed and approved before production launch.')}</p></div>}
     </section>}
+  )
   )
 }
