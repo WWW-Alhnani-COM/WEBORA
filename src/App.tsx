@@ -58,7 +58,7 @@ function App() {
   const total = Math.max(0, subtotal - discount)
   const checkDomain = () => {
     const candidate = domainName.trim().toLowerCase()
-    if (!/^(?!-)[a-z0-9-]{2,63}(?<!-)\\.(com|net|org|sa|store|site|co)$/.test(candidate)) {
+    if (!/^(?!-)[a-z0-9-]{2,63}(?<!-)\.(com|net|org|sa|store|site|co)$/.test(candidate)) {
       setDomainMessage(t('أدخل نطاقاً صحيحاً مثل example.com. هذا فحص للصيغة فقط.','Enter a valid domain such as example.com. This checks format only.'))
       return
     }
