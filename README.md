@@ -65,3 +65,44 @@ Implementation details, architecture, setup instructions, and validation steps w
 - Make task-related commits on that branch; do not commit feature work directly to `main`.
 - Open a pull request targeting `main`, documenting changes and validation.
 - Merge pull requests only after explicit authorization.
+
+
+## Frontend architecture and backend integration
+
+The frontend uses a centralized API boundary at `src/lib/api/`:
+
+- Configure `VITE_API_BASE_URL` when the backend is available.
+- Use the exported `api` client for typed GET, POST, PUT, PATCH, and DELETE requests.
+- Use `configureAccessTokenProvider` to connect the future authentication/session layer without coupling page components to token storage.
+- API failures are normalized through `ApiError`, including HTTP status and optional server error codes.
+- Shared domain contracts live in `src/types/domain.ts`.
+- Storefront route paths are centralized in `src/config/routes.ts`.
+
+The cart is stored in browser local storage for prototype continuity only. Do not store passwords, payment data, or long-lived authentication secrets in this storage helper.
+
+### Current frontend-only boundaries
+
+The API base URL is intentionally blank until a backend is designed. Authentication, quote submission, payment, order creation, downloadable files, subscription provisioning, domain availability/registration, and hosting activation are not live integrations. Catalog and plan definitions remain local presentation data until API repositories are introduced.
+
+### Local development
+
+1. Copy `.env.example` to `.env.local`.
+2. Leave `VITE_API_BASE_URL` empty while the backend is not available.
+3. Run `npm install` and `npm run dev`.
+4. Run `npm run build` before submitting changes.
+
+
+## Frontend module map
+
+- `src/App.tsx` owns application-level state, navigation, and the shared storefront shell.
+- `src/pages/` contains independent home, templates, services, hosting, cart, checkout, account, and informational content page components.
+- `src/state/StorefrontContext.tsx` exposes shared storefront state and actions to page modules.
+- `src/components/catalog/TemplateCard.tsx` is the reusable template product card.
+- `src/data/catalog.ts` contains presentation-only catalog, service, and hosting-plan definitions.
+- `src/types/` contains shared domain and storefront contracts.
+- `src/config/routes.ts` owns canonical page paths and template detail URL parsing.
+- `src/lib/api/` contains the typed API client and proposed versioned endpoint map.
+- `src/components/feedback/AsyncState.tsx` provides reusable loading, error, and empty states for API-backed screens.
+- `src/lib/storage.ts` persists non-sensitive prototype state using versioned local storage envelopes.
+
+The endpoint map is a proposed frontend/backend contract. Confirm and version the API specification before implementing backend routes.

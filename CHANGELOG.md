@@ -60,3 +60,50 @@
 - Added a clearly labelled demo coupon flow and updated cart/checkout totals.
 - Added responsive styling for the new category, billing, domain, coupon, and account components.
 - All account, quote, coupon, cart, and checkout interactions remain frontend-only; no real authentication, payment, order persistence, domain registration, or hosting provisioning is claimed.
+
+
+## Unreleased — Frontend architecture foundation
+
+- Added typed API contracts and a centralized fetch client with configurable base URL, optional bearer-token provider, JSON handling, and normalized API errors.
+- Added domain types for digital products, service requests, checkout contacts, customer orders, and subscriptions.
+- Added a central route registry and browser-history navigation for storefront pages.
+- Added customer-facing About, Contact, FAQ, Blog, Privacy, Terms, Licenses, and Refund information routes with clearly marked legal/content placeholders.
+- Persisted the shopping cart locally for continuity between page reloads; no credentials or payment details are stored.
+- Added a safe browser-storage utility and root environment example for future API configuration.
+- Configured the Render static site to rewrite application routes to the SPA entry point.
+- Added architecture and integration notes below.
+
+### Validation and integration boundary
+
+- API base URL remains unset; no backend endpoints, authentication provider, payment gateway, domain registrar, or hosting provider is connected.
+- Existing catalog and plan content remains frontend presentation data pending migration to API-backed repositories.
+- Browser routing, storage, and build validation must be verified by the pull-request build and deployed preview.
+
+
+## Unreleased — Frontend architecture hardening
+
+- Corrected trailing-slash normalization for browser routes and API base URLs.
+- Added direct, shareable template detail paths and restored template selection on browser navigation.
+- Hardened API response parsing and FormData handling for browser and non-browser test environments.
+- Versioned local cart storage with a safe one-time migration path for existing prototype data.
+- Added a centralized proposed API endpoint map and reusable loading/error/empty state component.
+- These endpoint paths are frontend contracts only; they do not imply that backend routes exist or are connected.
+
+
+## Unreleased — Frontend module separation
+
+- Moved storefront template, category, service, and hosting-plan definitions into `src/data/catalog.ts`.
+- Moved cart and template view models into shared TypeScript contracts.
+- Kept page presentation data separate from the API client so it can be replaced by API-backed repositories later.
+
+- Extracted catalog presentation data and shared storefront types into dedicated modules.
+- Added a pull-request build workflow that installs dependencies and runs the TypeScript/Vite production build.
+
+
+## Unreleased — Independent storefront pages and reusable components
+
+- Extracted the home, template catalog, services/quote, hosting, cart, checkout, customer account, and informational content screens into dedicated page modules under `src/pages/`.
+- Added a shared storefront state context so page modules consume the same navigation, locale, cart, and interaction state without duplicating application state.
+- Extracted the template product card into a reusable catalog component under `src/components/catalog/`.
+- Kept the existing Arabic RTL / English LTR behavior, route handling, local cart persistence, and demo-only checkout boundaries.
+- No backend, payment gateway, authentication provider, domain registrar, or hosting provisioning was connected by this refactor.
