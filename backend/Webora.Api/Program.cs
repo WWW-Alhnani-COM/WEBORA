@@ -427,6 +427,9 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         var category = await db.Records.AsNoTracking().FirstOrDefaultAsync(x =>
             x.Id == categoryGuid && x.Resource == "categories" && !x.Archived);
         if (category is null) return "التصنيف المحدد غير موجود.";
+        if (payload.TryGetProperty("stockQuantity", out var stock) && stock.ValueKind != JsonValueKind.Null
+            && (stock.ValueKind != JsonValueKind.Number || !stock.TryGetInt32(out var quantity) || quantity < 0))
+            return "الكمية المتاحة يجب أن تكون صفراً أو رقماً صحيحاً موجباً.";
     }
     return null;
 }
