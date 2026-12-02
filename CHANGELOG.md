@@ -137,3 +137,19 @@
 - Improved small-screen spacing and card layouts while preserving Arabic RTL, English LTR, and the existing visual identity.
 - Added reduced-motion handling for account-page transitions and animations.
 - Validation: GitHub pull-request workflow will run the TypeScript and production build; viewport-level visual verification remains to be performed after deployment.
+
+
+## Unreleased — Frontend completion and hosted checkout readiness
+
+- Replaced customer-facing demo checkout with a provider-neutral hosted checkout session flow; the browser never collects card numbers or CVV.
+- Added a typed payment-provider adapter, checkout-session request/response contracts, HTTPS redirect validation, and server-verified payment-return status handling.
+- Added real API-backed quote requests, contact/support submissions, customer registration, login, password-reset requests, and session restoration states.
+- Expanded About, Contact, FAQ, Blog, Privacy, Terms, Licences, and Refund pages with bilingual content and navigable calls to action.
+- Added loading, success, error, empty-cart, and payment-status feedback states across key customer journeys.
+- Added responsive styling for legal documents, contact forms, editorial cards, checkout feedback, and payment result states.
+- Added `docs/BACKEND_CONTRACTS.md` covering customer identity, catalog, service requests, hosting, checkout, hosted payments, CMS, security, and webhook requirements.
+- Payment credentials, provider SDKs, order totals, and payment confirmation remain backend responsibilities. No card data is collected in the storefront.
+
+### Validation
+- GitHub pull-request workflow and production build pending.
+- Manual viewport and browser-flow verification pending CI/deployment availability.
