@@ -88,3 +88,10 @@
 - Versioned local cart storage with a safe one-time migration path for existing prototype data.
 - Added a centralized proposed API endpoint map and reusable loading/error/empty state component.
 - These endpoint paths are frontend contracts only; they do not imply that backend routes exist or are connected.
+
+
+## Unreleased — Frontend module separation
+
+- Moved storefront template, category, service, and hosting-plan definitions into `src/data/catalog.ts`.
+- Moved cart and template view models into shared TypeScript contracts.
+- Kept page presentation data separate from the API client so it can be replaced by API-backed repositories later.
