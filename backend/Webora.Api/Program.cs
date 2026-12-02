@@ -13,7 +13,7 @@ if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || 
 {
     var uri = new Uri(connection);
     var userInfo = uri.UserInfo.Split(':', 2);
-    connection = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={Uri.UnescapeDataString(userInfo[0])};Password={Uri.UnescapeDataString(userInfo.ElementAtOrDefault(1) ?? "")};SSL Mode=Require;Trust Server Certificate=true";
+    connection = $"Host={uri.Host};Port={(uri.Port > 0 ? uri.Port : 5432)};Database={uri.AbsolutePath.TrimStart('/')};Username={Uri.UnescapeDataString(userInfo[0])};Password={Uri.UnescapeDataString(userInfo.ElementAtOrDefault(1) ?? "")};SSL Mode=Require;Trust Server Certificate=true";
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
