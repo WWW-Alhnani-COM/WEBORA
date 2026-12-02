@@ -107,3 +107,16 @@
 - Extracted the template product card into a reusable catalog component under `src/components/catalog/`.
 - Kept the existing Arabic RTL / English LTR behavior, route handling, local cart persistence, and demo-only checkout boundaries.
 - No backend, payment gateway, authentication provider, domain registrar, or hosting provisioning was connected by this refactor.
+
+
+## Unreleased — Premium mobile and customer experience
+
+- Added an accessible mobile hamburger navigation with an animated drawer, backdrop, locale switch, and direct links to storefront and customer destinations.
+- Reworked the homepage hero into a touch-enabled carousel with timed transitions, previous/next controls, slide indicators, and responsive layout.
+- Rebuilt the customer sign-in and account workspace with a dedicated authentication layout, customer sidebar, overview metrics, orders, downloads, subscriptions, and support sections.
+- Removed preview/demo wording from customer-facing account screens and replaced it with concise storefront language and meaningful empty states.
+- Kept authentication and customer records unconnected pending the future backend/API integration; no live account or order data is fabricated.
+
+### Validation
+- Source changes committed to a dedicated feature branch.
+- TypeScript and production build validation pending the pull-request workflow.

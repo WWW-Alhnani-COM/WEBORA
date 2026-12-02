@@ -27,6 +27,7 @@ function App() {
   const [orderPlaced, setOrderPlaced] = useState(false)
   const [search, setSearch] = useState('')
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [domainName, setDomainName] = useState('')
   const [domainMessage, setDomainMessage] = useState('')
   const [couponCode, setCouponCode] = useState('')
@@ -35,10 +36,16 @@ function App() {
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
   useEffect(() => {
-    const handlePopState = () => { const pathname = window.location.pathname; const templateId = resolveTemplateId(pathname); setPage(resolvePage(pathname)); setSelectedTemplate(templates.find(item => item.id === templateId) ?? null); setNotice('') }
+    const handlePopState = () => { const pathname = window.location.pathname; const templateId = resolveTemplateId(pathname); setPage(resolvePage(pathname)); setSelectedTemplate(templates.find(item => item.id === templateId) ?? null); setNotice(''); setMobileMenuOpen(false) }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false) }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [mobileMenuOpen])
   const money = (amount: number) => new Intl.NumberFormat(ar ? 'ar-SA' : 'en-US', { style: 'currency', currency: 'SAR', maximumFractionDigits: 0 }).format(amount)
   const t = (arabic: string, english: string) => ar ? arabic : english
   const count = cart.reduce((sum, item) => sum + item.qty, 0)
@@ -55,7 +62,7 @@ function App() {
   }
   const visibleTemplates = useMemo(() => templates.filter(item => (category === 'الكل' || item.category === category) && (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()) || item.categoryEn.toLowerCase().includes(search.toLowerCase()))), [category, search])
 
-  const navigate = (next: Page) => { window.history.pushState({}, '', pathForPage(next)); setPage(next); setSelectedTemplate(null); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const navigate = (next: Page) => { window.history.pushState({}, '', pathForPage(next)); setPage(next); setSelectedTemplate(null); setNotice(''); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const addToCart = (line: CartLine) => {
     setCart(current => current.some(item => item.id === line.id) ? current.map(item => item.id === line.id ? { ...item, qty: item.qty + 1 } : item) : [...current, line])
     setNotice(t('تمت إضافة المنتج إلى السلة.', 'Item added to cart.'))
@@ -77,8 +84,24 @@ function App() {
           <button className="language-switch" onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'EN' : 'عربي'} ↗</button>
           <button className="header-icon-button" onClick={() => navigate('account')} aria-label={t('حسابي','My account')}>♙</button>
           <button className="cart-link" onClick={() => navigate('cart')}>{t('السلة','Cart')} <span>{count}</span></button>
+          <button className={mobileMenuOpen ? 'mobile-menu-toggle is-open' : 'mobile-menu-toggle'} type="button" aria-label={mobileMenuOpen ? t('إغلاق القائمة','Close menu') : t('فتح القائمة','Open menu')} aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setMobileMenuOpen(value => !value)}>
+            <span /><span /><span />
+          </button>
         </div>
       </header>
+      <div className={mobileMenuOpen ? 'mobile-menu-backdrop is-visible' : 'mobile-menu-backdrop'} onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
+      <nav id="mobile-navigation" className={mobileMenuOpen ? 'mobile-navigation is-open' : 'mobile-navigation'} aria-label={t('التنقل الرئيسي','Primary navigation')} aria-hidden={!mobileMenuOpen}>
+        <div className="mobile-navigation-head"><span>{t('القائمة الرئيسية','MAIN MENU')}</span><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label={t('إغلاق القائمة','Close menu')}>×</button></div>
+        <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}<span>↗</span></button>
+        <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}<span>↗</span></button>
+        <button onClick={() => navigate('services')}>{t('الخدمات','Services')}<span>↗</span></button>
+        <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}<span>↗</span></button>
+        <div className="mobile-navigation-divider" />
+        <button onClick={() => navigate('account')}>{t('حسابي','My account')}<span>♙</span></button>
+        <button onClick={() => navigate('cart')}>{t('سلة التسوق','Shopping cart')}<span>{count}</span></button>
+        <button onClick={() => navigate('contact')}>{t('تواصل معنا','Contact us')}<span>↗</span></button>
+        <div className="mobile-navigation-locale"><span>{t('اللغة','Language')}</span><button onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'English' : 'العربية'} ↗</button></div>
+      </nav>
     </>
   )
 
