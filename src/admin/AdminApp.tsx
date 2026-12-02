@@ -202,10 +202,11 @@ export function AdminApp(){
  :<div className="ad-panel"><div className="ad-toolbar"><div><b>{resource.title}</b><small>{total} سجل</small></div><div className="ad-search"><input placeholder="بحث…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><button onClick={()=>void load()}>بحث</button></div></div><div className="ad-table-wrap">
  {loading?<div className="ad-empty">جارٍ تحميل البيانات…</div>:shown.length===0?<div className="ad-empty"><b>لا توجد بيانات لعرضها</b><span>ستظهر السجلات هنا عند توفرها في الخادم.</span></div>:
  section==='banners'?<table className="ad-banner-table">
-  <thead><tr><th>المعاينة</th><th>الشريحة</th><th>الأزرار</th><th>الترتيب</th><th>فترة العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+  <thead><tr><th>المعاينة</th><th>الشريحة</th><th>الموضع والمقاس</th><th>الأزرار</th><th>الترتيب</th><th>فترة العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead>
   <tbody>{shown.map((row,i)=><tr key={String(row.id??i)}>
    <td>{row.imageUrl?<img className="ad-banner-thumb" src={String(row.imageUrl)} alt={String(row.imageAlt??row.title??'')}/>:<span className="ad-banner-thumb-fallback">W.</span>}</td>
    <td><b>{val(row.title)}</b><small>{val(row.titleEn)}</small><small>#{val(row.id)}</small></td>
+   <td><small>{val(row.placement??'hero')}</small><small>كمبيوتر: {val(row.desktopAspectRatio??'16:9')}</small><small>جوال: {val(row.mobileAspectRatio??'3:4')}</small></td>
    <td><b>{val(row.primaryLabel)}</b><small>{val(row.primaryTarget)}</small><small>{row.secondaryLabel?String(row.secondaryLabel):'—'}</small></td>
    <td>{val(row.position)}</td>
    <td><small>من: {val(row.startsAt)}</small><small>إلى: {val(row.endsAt)}</small></td>
