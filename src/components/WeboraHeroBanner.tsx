@@ -7,7 +7,7 @@ export type WeboraHeroSlide = {
   id?: string; eyebrow: string; title: string; accent: string; description: string
   primary: string; secondary: string; target: PageRoute; secondaryTarget: PageRoute
   imageUrl?: string; mobileImageUrl?: string; imageAlt?: string; note?: string
-  placement?: 'top' | 'hero' | 'inline'; desktopAspectRatio?: string; mobileAspectRatio?: string
+  placement?: 'top' | 'hero' | 'inline' | 'inline-after-catalog' | 'inline-before-categories' | 'inline-before-hosting'; desktopAspectRatio?: string; mobileAspectRatio?: string
   desktopHeight?: number; mobileHeight?: number; containerWidth?: 'contained' | 'full'
   marginTop?: number; marginBottom?: number; borderRadius?: number
   contentAlignment?: 'start' | 'center' | 'end'; imageFit?: 'cover' | 'contain'; imagePosition?: string
