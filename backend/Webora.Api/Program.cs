@@ -170,6 +170,22 @@ app.MapGet("/api/v1/catalog/products/{slug}", async (string slug, AppDbContext d
 });
 
 
+app.MapGet("/api/v1/content/banners", async (AppDbContext db) =>
+{
+    var now = DateTimeOffset.UtcNow;
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "content/banners" && !x.Archived)
+        .ToListAsync();
+    var visible = records
+        .Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, now))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenBy(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = visible, meta = new { total = visible.Length, generatedAt = now } });
+});
+
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
@@ -247,6 +263,78 @@ app.MapGet("/api/v1/catalog/images/{id:guid}", async (Guid id, AppDbContext db) 
 });
 
 
+// Banner images use the same PostgreSQL-backed storage pattern as product images.
+app.MapPost("/api/v1/admin/content/banner-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
+{
+    if (!request.HasFormContentType)
+        return Results.BadRequest(new ApiError("INVALID_UPLOAD", "يجب إرسال الصورة بصيغة multipart/form-data."));
+
+    var form = await request.ReadFormAsync();
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0)
+        return Results.BadRequest(new ApiError("FILE_REQUIRED", "اختر ملف صورة أولاً."));
+    const long maxImageBytes = 4 * 1024 * 1024;
+    if (file.Length > maxImageBytes)
+        return Results.BadRequest(new ApiError("FILE_TOO_LARGE", "الحد الأقصى لحجم الصورة 4 ميجابايت."));
+
+    var allowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp" };
+    if (!allowedTypes.Contains(file.ContentType))
+        return Results.BadRequest(new ApiError("INVALID_IMAGE_TYPE", "الصيغ المدعومة هي JPG وPNG وWebP فقط."));
+
+    await using var input = file.OpenReadStream();
+    using var memory = new MemoryStream();
+    await input.CopyToAsync(memory);
+    var bytes = memory.ToArray();
+    var validSignature = file.ContentType.ToLowerInvariant() switch
+    {
+        "image/jpeg" => bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+        "image/png" => bytes.Length >= 8 && bytes.Take(8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+        "image/webp" => bytes.Length >= 12 && Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" && Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP",
+        _ => false
+    };
+    if (!validSignature)
+        return Results.BadRequest(new ApiError("INVALID_IMAGE_CONTENT", "محتوى الملف لا يطابق صيغة الصورة المحددة."));
+
+    var image = new ResourceRecord
+    {
+        Resource = "banner-images",
+        Payload = JsonSerializer.Serialize(new
+        {
+            contentType = file.ContentType.ToLowerInvariant(),
+            data = Convert.ToBase64String(bytes),
+            fileName = Path.GetFileName(file.FileName)
+        })
+    };
+    db.Records.Add(image);
+    db.AuditLogs.Add(Audit(actor, "upload", "banner-images", image.Id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/content/banner-images/{image.Id}", new
+    {
+        data = new { id = image.Id, url = $"/api/v1/content/banner-images/{image.Id}" }
+    });
+}).RequireAuthorization("AdminOnly").RequireAuthorization("Permission:content.write");
+
+app.MapGet("/api/v1/content/banner-images/{id:guid}", async (Guid id, AppDbContext db) =>
+{
+    var image = await db.Records.AsNoTracking().FirstOrDefaultAsync(x =>
+        x.Id == id && x.Resource == "banner-images" && !x.Archived);
+    if (image is null) return Results.NotFound();
+    try
+    {
+        using var payload = JsonDocument.Parse(image.Payload);
+        var root = payload.RootElement;
+        var contentType = root.GetProperty("contentType").GetString();
+        var encoded = root.GetProperty("data").GetString();
+        if (string.IsNullOrWhiteSpace(contentType) || string.IsNullOrWhiteSpace(encoded)) return Results.NotFound();
+        return Results.File(Convert.FromBase64String(encoded), contentType, enableRangeProcessing: false);
+    }
+    catch (Exception exception) when (exception is JsonException or FormatException or KeyNotFoundException)
+    {
+        return Results.NotFound();
+    }
+});
+
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -303,6 +391,104 @@ using (var scope = app.Services.CreateScope())
         app.Logger.LogCritical("BOOTSTRAP_ADMIN_EMAIL is missing. All admin API access is denied until it is configured.");
     }
 }
+
+// Convert the three existing homepage slides into editable database-backed banner records once.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var marker = await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Resource == "content/banner-settings" && !x.Archived);
+    if (marker is null)
+    {
+        var existingBanners = await db.Records.AsNoTracking()
+            .CountAsync(x => x.Resource == "content/banners" && !x.Archived);
+        if (existingBanners == 0)
+        {
+            var defaults = new[]
+            {
+                new
+                {
+                    eyebrow = "مساحتك الرقمية تبدأ من هنا",
+                    eyebrowEn = "Your digital space starts here",
+                    title = "كل ما يحتاجه مشروعك،",
+                    titleEn = "Everything your business needs,",
+                    accent = "في عالم رقمي واحد.",
+                    accentEn = "in one digital world.",
+                    description = "قوالب مواقع احترافية، تطوير مخصص، واستضافة موثوقة. أدوات رقمية تساعد أفكارك على النمو بثقة.",
+                    descriptionEn = "Professional website templates, custom development, and dependable hosting for your growing business.",
+                    primaryLabel = "استكشف القوالب",
+                    primaryLabelEn = "Explore templates",
+                    primaryTarget = "templates",
+                    secondaryLabel = "اطلب خدمة مخصصة",
+                    secondaryLabelEn = "Request a service",
+                    secondaryTarget = "services",
+                    note = "تصميم متقن. تجربة أبسط. نتائج أوضح.",
+                    noteEn = "Thoughtful design. Simpler experiences. Clearer results.",
+                    position = 1,
+                    status = "active"
+                },
+                new
+                {
+                    eyebrow = "حلول رقمية تنمو معك",
+                    eyebrowEn = "Digital solutions that grow with you",
+                    title = "حوّل فكرتك إلى",
+                    titleEn = "Turn your idea into",
+                    accent = "تجربة رقمية متكاملة.",
+                    accentEn = "a complete digital experience.",
+                    description = "من تصميم المواقع إلى تطوير المنصات والحلول المخصصة، نبني تجربة تناسب أهداف أعمالك.",
+                    descriptionEn = "From websites to platforms and tailored solutions, we build digital experiences around your business goals.",
+                    primaryLabel = "اكتشف خدماتنا",
+                    primaryLabelEn = "Explore services",
+                    primaryTarget = "services",
+                    secondaryLabel = "تحدث مع فريقنا",
+                    secondaryLabelEn = "Talk to our team",
+                    secondaryTarget = "contact",
+                    note = "تصميم متقن. تجربة أبسط. نتائج أوضح.",
+                    noteEn = "Thoughtful design. Simpler experiences. Clearer results.",
+                    position = 2,
+                    status = "active"
+                },
+                new
+                {
+                    eyebrow = "استضافة تدعم طموحك",
+                    eyebrowEn = "Hosting for your ambitions",
+                    title = "أطلق حضورك",
+                    titleEn = "Launch your online",
+                    accent = "الرقمي بثقة.",
+                    accentEn = "presence with confidence.",
+                    description = "خطط استضافة واضحة وخيارات مرنة تساعد موقعك على الانطلاق والاستمرار.",
+                    descriptionEn = "Flexible hosting plans designed to help your website launch and scale.",
+                    primaryLabel = "استكشف الاستضافة",
+                    primaryLabelEn = "Explore hosting",
+                    primaryTarget = "hosting",
+                    secondaryLabel = "تواصل معنا",
+                    secondaryLabelEn = "Contact us",
+                    secondaryTarget = "contact",
+                    note = "تصميم متقن. تجربة أبسط. نتائج أوضح.",
+                    noteEn = "Thoughtful design. Simpler experiences. Clearer results.",
+                    position = 3,
+                    status = "active"
+                }
+            };
+            foreach (var banner in defaults)
+            {
+                db.Records.Add(new ResourceRecord
+                {
+                    Resource = "content/banners",
+                    Payload = JsonSerializer.Serialize(banner)
+                });
+            }
+        }
+
+        db.Records.Add(new ResourceRecord
+        {
+            Resource = "content/banner-settings",
+            Payload = JsonSerializer.Serialize(new { initialized = true, initializedAt = DateTimeOffset.UtcNow })
+        });
+        await db.SaveChangesAsync();
+    }
+}
+
 
 // Customer identity endpoints. Customer accounts are always assigned the customer role;
 // the reserved administrator identity can never be registered or used through these routes.
@@ -503,7 +689,10 @@ foreach (var resource in resources.Keys)
         var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
         var search = request.Query["search"].ToString();
         var query = db.Records.AsNoTracking().Where(x => x.Resource == route && !x.Archived);
-        var all = await query.OrderByDescending(x => x.CreatedAt).ToListAsync();
+        var records = await query.ToListAsync();
+        var all = string.Equals(route, "content/banners", StringComparison.OrdinalIgnoreCase)
+            ? records.OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt).ToList()
+            : records.OrderByDescending(x => x.CreatedAt).ToList();
         if (!string.IsNullOrWhiteSpace(search)) all = all.Where(x => x.Payload.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         return Results.Ok(new { data = all.Skip((page - 1) * size).Take(size).Select(ToRecord).ToArray(), meta = new { page, pageSize = size, total = all.Count } });
     }).RequireAuthorization("Permission:" + resources[route][0]);
@@ -711,6 +900,38 @@ static bool PayloadBoolean(string payload, string property)
     catch (JsonException) { return false; }
 }
 
+static int? ReadInteger(string payload, string property)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty(property, out var value) && value.TryGetInt32(out var number)
+            ? number : null;
+    }
+    catch (JsonException) { return null; }
+}
+
+static bool IsWithinPublicationWindow(string payload, DateTimeOffset now)
+{
+    var startsAt = ReadDateTimeOffset(payload, "startsAt");
+    var endsAt = ReadDateTimeOffset(payload, "endsAt");
+    return (!startsAt.HasValue || startsAt.Value <= now)
+        && (!endsAt.HasValue || endsAt.Value >= now);
+}
+
+static DateTimeOffset? ReadDateTimeOffset(string payload, string property)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.String
+            && DateTimeOffset.TryParse(value.GetString(), out var parsed)
+                ? parsed : null;
+    }
+    catch (JsonException) { return null; }
+}
+
 static bool IsPublished(string payload)
 {
     var status = ReadString(payload, "status");
@@ -814,6 +1035,62 @@ static object ToCustomerOrder(ResourceRecord record, bool includeDetails = false
 
 static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resource, JsonElement payload, Guid? currentId)
 {
+    if (resource == "content/banners")
+    {
+        var raw = payload.GetRawText();
+        foreach (var key in new[] { "title", "titleEn", "accent", "accentEn", "primaryLabel", "primaryLabelEn", "primaryTarget" })
+        {
+            if (string.IsNullOrWhiteSpace(ReadString(raw, key)))
+                return "العنوان والنص المميز ونص الزر الأساسي والوجهة مطلوبة بالعربية والإنجليزية.";
+        }
+
+        var allowedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "home", "templates", "services", "hosting", "about", "contact", "faq", "blog" };
+        if (!allowedTargets.Contains(ReadString(raw, "primaryTarget") ?? ""))
+            return "وجهة الزر الأساسي غير مسموح بها.";
+        var secondaryLabel = ReadString(raw, "secondaryLabel");
+        var secondaryTarget = ReadString(raw, "secondaryTarget");
+        if (!string.IsNullOrWhiteSpace(secondaryLabel) && !allowedTargets.Contains(secondaryTarget ?? ""))
+            return "يجب اختيار وجهة صالحة للزر الثانوي.";
+
+        var position = ReadInteger(raw, "position");
+        if (!position.HasValue || position.Value < 1)
+            return "ترتيب الشريحة يجب أن يكون رقماً صحيحاً يبدأ من 1.";
+
+        var status = ReadString(raw, "status");
+        if (status is not ("active" or "draft" or "published"))
+            return "حالة البنر يجب أن تكون منشوراً أو مسودة.";
+
+        var startsAtText = ReadString(raw, "startsAt");
+        var endsAtText = ReadString(raw, "endsAt");
+        if (!string.IsNullOrWhiteSpace(startsAtText) && !DateTimeOffset.TryParse(startsAtText, out _))
+            return "موعد بداية العرض غير صالح.";
+        if (!string.IsNullOrWhiteSpace(endsAtText) && !DateTimeOffset.TryParse(endsAtText, out _))
+            return "موعد انتهاء العرض غير صالح.";
+        if (!string.IsNullOrWhiteSpace(startsAtText) && !string.IsNullOrWhiteSpace(endsAtText)
+            && DateTimeOffset.TryParse(startsAtText, out var start) && DateTimeOffset.TryParse(endsAtText, out var end)
+            && end <= start)
+            return "موعد انتهاء البنر يجب أن يكون بعد موعد بدايته.";
+
+        foreach (var key in new[] { "title", "titleEn", "accent", "accentEn", "eyebrow", "eyebrowEn", "primaryLabel", "primaryLabelEn", "secondaryLabel", "secondaryLabelEn" })
+        {
+            var value = ReadString(raw, key);
+            if (value is { Length: > 180 }) return "أحد حقول عنوان البنر أو الأزرار يتجاوز 180 حرفاً.";
+        }
+        foreach (var key in new[] { "description", "descriptionEn", "note", "noteEn" })
+        {
+            var value = ReadString(raw, key);
+            if (value is { Length: > 1600 }) return "الوصف أو النص السفلي يتجاوز 1600 حرف.";
+        }
+        var imageUrl = ReadString(raw, "imageUrl");
+        if (!string.IsNullOrWhiteSpace(imageUrl)
+            && !imageUrl.StartsWith("/api/v1/content/banner-images/", StringComparison.Ordinal)
+            && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
+            return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
+
+        return null;
+    }
+
     if (resource is not ("products" or "categories")) return null;
     var name = payload.TryGetProperty("name", out var nameValue) && nameValue.ValueKind == JsonValueKind.String
         ? nameValue.GetString()?.Trim() : null;

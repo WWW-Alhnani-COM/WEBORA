@@ -1,54 +1,151 @@
+import { useEffect, useMemo, useState } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
 import { TemplateCard } from '../components/catalog/TemplateCard'
-import { ProductHighlightBlock } from '../components/product-highlight-block'
-import { WeboraHeroBanner } from '../components/WeboraHeroBanner'
+import { WeboraHeroBanner, type WeboraHeroSlide } from '../components/WeboraHeroBanner'
+import { api, getApiBaseUrl } from '../lib/api'
+import type { PageRoute } from '../config/routes'
+
+type BannerRecord = {
+  id: string
+  eyebrow?: string
+  eyebrowEn?: string
+  title: string
+  titleEn?: string
+  accent: string
+  accentEn?: string
+  description?: string
+  descriptionEn?: string
+  primaryLabel: string
+  primaryLabelEn?: string
+  primaryTarget: string
+  secondaryLabel?: string
+  secondaryLabelEn?: string
+  secondaryTarget?: string
+  note?: string
+  noteEn?: string
+  imageUrl?: string
+  imageAlt?: string
+  imageAltEn?: string
+  position?: number
+}
+
+const fallbackBanners: BannerRecord[] = [
+  {
+    id: 'legacy-templates',
+    eyebrow: 'مساحتك الرقمية تبدأ من هنا',
+    eyebrowEn: 'Your digital space starts here',
+    title: 'كل ما يحتاجه مشروعك،',
+    titleEn: 'Everything your business needs,',
+    accent: 'في عالم رقمي واحد.',
+    accentEn: 'in one digital world.',
+    description: 'قوالب مواقع احترافية، تطوير مخصص، واستضافة موثوقة. أدوات رقمية تساعد أفكارك على النمو بثقة.',
+    descriptionEn: 'Professional website templates, custom development, and dependable hosting for your growing business.',
+    primaryLabel: 'استكشف القوالب',
+    primaryLabelEn: 'Explore templates',
+    primaryTarget: 'templates',
+    secondaryLabel: 'اطلب خدمة مخصصة',
+    secondaryLabelEn: 'Request a service',
+    secondaryTarget: 'services',
+    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
+    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
+    position: 1,
+  },
+  {
+    id: 'legacy-services',
+    eyebrow: 'حلول رقمية تنمو معك',
+    eyebrowEn: 'Digital solutions that grow with you',
+    title: 'حوّل فكرتك إلى',
+    titleEn: 'Turn your idea into',
+    accent: 'تجربة رقمية متكاملة.',
+    accentEn: 'a complete digital experience.',
+    description: 'من تصميم المواقع إلى تطوير المنصات والحلول المخصصة، نبني تجربة تناسب أهداف أعمالك.',
+    descriptionEn: 'From websites to platforms and tailored solutions, we build digital experiences around your business goals.',
+    primaryLabel: 'اكتشف خدماتنا',
+    primaryLabelEn: 'Explore services',
+    primaryTarget: 'services',
+    secondaryLabel: 'تحدث مع فريقنا',
+    secondaryLabelEn: 'Talk to our team',
+    secondaryTarget: 'contact',
+    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
+    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
+    position: 2,
+  },
+  {
+    id: 'legacy-hosting',
+    eyebrow: 'استضافة تدعم طموحك',
+    eyebrowEn: 'Hosting for your ambitions',
+    title: 'أطلق حضورك',
+    titleEn: 'Launch your online',
+    accent: 'الرقمي بثقة.',
+    accentEn: 'presence with confidence.',
+    description: 'خطط استضافة واضحة وخيارات مرنة تساعد موقعك على الانطلاق والاستمرار.',
+    descriptionEn: 'Flexible hosting plans designed to help your website launch and scale.',
+    primaryLabel: 'استكشف الاستضافة',
+    primaryLabelEn: 'Explore hosting',
+    primaryTarget: 'hosting',
+    secondaryLabel: 'تواصل معنا',
+    secondaryLabelEn: 'Contact us',
+    secondaryTarget: 'contact',
+    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
+    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
+    position: 3,
+  },
+]
+
+const pageTargets = new Set<PageRoute>(['home', 'templates', 'services', 'hosting', 'about', 'contact', 'faq', 'blog'])
+
+function safeTarget(value: string | undefined, fallback: PageRoute): PageRoute {
+  return value && pageTargets.has(value as PageRoute) ? value as PageRoute : fallback
+}
 
 export function HomePage() {
-  const { page,ar,t,navigate,templates,services,categories,setCategory,money,addToCart } = useStorefront()
-  const slides = [
-    { eyebrow: t('مساحتك الرقمية تبدأ من هنا','Your digital space starts here'), title: t('كل ما يحتاجه مشروعك،','Everything your business needs,'), accent: t('في عالم رقمي واحد.','in one digital world.'), description: t('قوالب مواقع احترافية، تطوير مخصص، واستضافة موثوقة. أدوات رقمية تساعد أفكارك على النمو بثقة.','Professional website templates, custom development, and dependable hosting for your growing business.'), primary: t('استكشف القوالب','Explore templates'), secondary: t('اطلب خدمة مخصصة','Request a service'), target: 'templates' as const, secondaryTarget: 'services' as const },
-    { eyebrow: t('حلول رقمية تنمو معك','Digital solutions that grow with you'), title: t('حوّل فكرتك إلى','Turn your idea into'), accent: t('تجربة رقمية متكاملة.','a complete digital experience.'), description: t('من تصميم المواقع إلى تطوير المنصات والحلول المخصصة، نبني تجربة تناسب أهداف أعمالك.','From websites to platforms and tailored solutions, we build digital experiences around your business goals.'), primary: t('اكتشف خدماتنا','Explore services'), secondary: t('تحدث مع فريقنا','Talk to our team'), target: 'services' as const, secondaryTarget: 'contact' as const },
-    { eyebrow: t('استضافة تدعم طموحك','Hosting for your ambitions'), title: t('أطلق حضورك','Launch your online'), accent: t('الرقمي بثقة.','presence with confidence.'), description: t('خطط استضافة واضحة وخيارات مرنة تساعد موقعك على الانطلاق والاستمرار.','Flexible hosting plans designed to help your website launch and scale.'), primary: t('استكشف الاستضافة','Explore hosting'), secondary: t('تواصل معنا','Contact us'), target: 'hosting' as const, secondaryTarget: 'contact' as const },
-  ]
-  const featuredTemplate = templates.find(item => item.badge) ?? templates[0]
+  const { page, ar, t, navigate, templates, services, categories, setCategory } = useStorefront()
+  const [remoteBanners, setRemoteBanners] = useState<BannerRecord[] | null>(null)
 
+  useEffect(() => {
+    if (page !== 'home' || !getApiBaseUrl()) return
+    let active = true
+    void api.get<{ data: BannerRecord[] }>('/api/v1/content/banners')
+      .then(response => {
+        if (active) setRemoteBanners(Array.isArray(response.data.data) ? response.data.data : [])
+      })
+      .catch(() => {
+        if (active) setRemoteBanners(null)
+      })
+    return () => { active = false }
+  }, [page])
+
+  const slides = useMemo<WeboraHeroSlide[]>(() => {
+    const source = remoteBanners ?? fallbackBanners
+    return source.map(banner => ({
+      id: banner.id,
+      eyebrow: (ar ? banner.eyebrow : banner.eyebrowEn) || banner.eyebrow || '',
+      title: (ar ? banner.title : banner.titleEn) || banner.title,
+      accent: (ar ? banner.accent : banner.accentEn) || banner.accent,
+      description: (ar ? banner.description : banner.descriptionEn) || banner.description || '',
+      primary: (ar ? banner.primaryLabel : banner.primaryLabelEn) || banner.primaryLabel,
+      secondary: (ar ? banner.secondaryLabel : banner.secondaryLabelEn) || banner.secondaryLabel || '',
+      target: safeTarget(banner.primaryTarget, 'templates'),
+      secondaryTarget: safeTarget(banner.secondaryTarget, 'contact'),
+      imageUrl: banner.imageUrl,
+      imageAlt: (ar ? banner.imageAlt : banner.imageAltEn) || banner.title,
+      note: (ar ? banner.note : banner.noteEn) || banner.note || '',
+    }))
+  }, [ar, remoteBanners])
+
+  const fallbackNote = t('تصميم متقن. تجربة أبسط. نتائج أوضح.','Thoughtful design. Simpler experiences. Clearer results.')
 
   return (
     page === 'home' && <>
-      <WeboraHeroBanner
-        slides={slides}
-        ar={ar}
-        note={t('تصميم متقن. تجربة أبسط. نتائج أوضح.','Thoughtful design. Simpler experiences. Clearer results.')}
-        onNavigate={navigate}
-      />
-      <section className="section-wrap home-catalog"><div className="section-heading"><div><div className="eyebrow"><span />{t('قوالب مختارة','CURATED TEMPLATES')}</div><h2>{t('ابدأ مشروعك من أساس جاهز','A head start for your next project')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('عرض جميع القوالب','Browse all templates')} ↗</button></div><div className="product-grid">{templates.slice(0,3).map(item => <TemplateCard key={item.id} item={item} />)}</div></section>
-      {featuredTemplate && (
-        <section className="section-wrap home-product-highlight" aria-label={t('قالب مميز','Featured template')}>
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow"><span />{t('اختيار ويبورا','WEBORA SPOTLIGHT')}</div>
-              <h2>{t('قالب يستحق أن تبدأ به','A template worth starting with')}</h2>
-            </div>
-          </div>
-          <ProductHighlightBlock
-            language={ar ? 'ar' : 'en'}
-            eyebrow={ar ? featuredTemplate.category : featuredTemplate.categoryEn}
-            title={ar ? featuredTemplate.name : featuredTemplate.categoryEn}
-            description={ar ? featuredTemplate.description : featuredTemplate.descriptionEn}
-            price={featuredTemplate.price}
-            image={featuredTemplate.imageUrl}
-            formatPrice={money}
-            onAddToCart={({ total }) => addToCart({
-              id: featuredTemplate.id,
-              name: ar ? featuredTemplate.name : featuredTemplate.categoryEn,
-              price: total,
-              qty: 1,
-              kind: 'template',
-            })}
-          />
-        </section>
+      {slides.length > 0 && (
+        <WeboraHeroBanner
+          slides={slides}
+          ar={ar}
+          note={fallbackNote}
+          onNavigate={navigate}
+        />
       )}
-
+      <section className="section-wrap home-catalog"><div className="section-heading"><div><div className="eyebrow"><span />{t('قوالب مختارة','CURATED TEMPLATES')}</div><h2>{t('ابدأ مشروعك من أساس جاهز','A head start for your next project')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('عرض جميع القوالب','Browse all templates')} ↗</button></div><div className="product-grid">{templates.slice(0,3).map(item => <TemplateCard key={item.id} item={item} />)}</div></section>
       <section className="section-wrap home-services"><div className="section-heading"><div><div className="eyebrow"><span />{t('خدماتنا','OUR SERVICES')}</div><h2>{t('من الفكرة إلى الإطلاق','From idea to launch')}</h2></div><button className="text-link" onClick={() => navigate('services')}>{t('كل الخدمات','All services')} ↗</button></div><div className="service-grid">{services.slice(0,3).map(service => <article className="service-card" key={service.id}><span className="service-number">0{services.indexOf(service)+1}</span><h3>{ar ? service.title : service.en}</h3><p>{ar ? service.desc : service.enDesc}</p><button onClick={() => navigate('services')}>{t('اطلب الخدمة','Request service')} ↗</button></article>)}</div></section>
       <section className="section-wrap category-discovery"><div className="section-heading"><div><div className="eyebrow"><span />{t('تصفح حسب المجال','BROWSE BY INDUSTRY')}</div><h2>{t('قوالب لمجالات متنوعة','Templates for different industries')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('كل التصنيفات','All categories')} ↗</button></div><div className="category-discovery-grid">{categories.filter(item => item !== 'الكل').slice(0,6).map((item,index) => <button key={item} onClick={() => { setCategory(item); navigate('templates') }}><span>0{index+1}</span><strong>{ar ? item : templates.find(template => template.category === item)?.categoryEn}</strong><i>↗</i></button>)}</div></section>
       <section className="home-hosting"><div><div className="eyebrow"><span />{t('استضافة تناسب نموك','HOSTING THAT SCALES')}</div><h2>{t('بنية موثوقة لحضورك الرقمي.','Reliable infrastructure for your online presence.')}</h2><p>{t('اختر باقة استضافة واضحة، وابدأ بتجهيز موقعك.','Choose a straightforward hosting plan and get your website ready.')}</p><button className="button button-white" onClick={() => navigate('hosting')}>{t('استكشف الباقات','Explore plans')} ↗</button></div><div className="hosting-orbit">W.</div></section>

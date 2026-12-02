@@ -200,8 +200,6 @@ export function ProductDetail({
             {compareAtPrice && <span className={cn('text-sm line-through', quietText)}>{compareAtPrice}</span>}
           </div>
 
-          {description && <p className={cn('mt-5 text-sm leading-8', quietText)}>{description}</p>}
-
           {colors.length > 0 && (
             <div className="mt-6">
               <div className="mb-3 flex items-center justify-between gap-3 text-xs">
@@ -271,37 +269,68 @@ export function ProductDetail({
           </button>
 
           {availableTabs.length > 0 && (
-            <div className={cn('mt-8 border-t pt-5', outline)}>
-              <div role="tablist" aria-label={ar ? 'معلومات المنتج' : 'Product information'} className={cn('flex flex-wrap gap-5 border-b', outline)}>
-                {availableTabs.map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={cn('relative pb-3 text-xs transition', activeTab === tab.id ? 'font-semibold text-[var(--rf-accent)]' : quietText)}
-                  >
-                    {tab.label}
-                    {activeTab === tab.id && <motion.span layoutId="rf-product-tab" className="absolute inset-x-0 bottom-[-1px] h-0.5 bg-[var(--rf-accent)]" />}
-                  </button>
-                ))}
+            <div className={cn('mt-8 border-t pt-6', outline)}>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold">{ar ? 'تفاصيل المنتج' : 'Product information'}</h2>
+                <span className={cn('text-[10px]', quietText)}>{ar ? 'معلومات المنتج' : 'Product details'}</span>
               </div>
-              <div className="min-h-24 pt-4">
+              <div
+                role="tablist"
+                aria-label={ar ? 'معلومات المنتج' : 'Product information'}
+                className={cn('grid grid-cols-2 gap-2 rounded-2xl p-1.5 sm:flex', dark ? 'bg-white/[0.06]' : 'bg-stone-100')}
+              >
+                {availableTabs.map(tab => {
+                  const selected = activeTab === tab.id
+                  const marker = tab.id === 'description' ? 'Aa' : tab.id === 'specs' ? '▦' : '★'
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={cn(
+                        'relative inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rf-accent)]',
+                        selected
+                          ? (dark ? 'border-white/15 bg-[#343d2d] text-[#d8f59b] shadow-md' : 'border-white bg-white text-[#40552d] shadow-[0_3px_12px_rgba(26,34,20,0.08)]')
+                          : (dark ? 'border-transparent text-white/60 hover:bg-white/10 hover:text-white' : 'border-transparent text-stone-500 hover:bg-white/70 hover:text-stone-800')
+                      )}
+                    >
+                      <span aria-hidden="true" className={cn('grid size-6 shrink-0 place-items-center rounded-lg text-[10px]', selected ? (dark ? 'bg-white/10' : 'bg-[#eff4e7]') : (dark ? 'bg-white/[0.06]' : 'bg-white/70'))}>{marker}</span>
+                      <span className="truncate">{tab.label}</span>
+                      {selected && <span aria-hidden="true" className="absolute bottom-1 start-3 end-3 h-0.5 rounded-full bg-[var(--rf-accent)]" />}
+                    </button>
+                  )
+                })}
+              </div>
+              <div role="tabpanel" aria-label={availableTabs.find(tab => tab.id === activeTab)?.label} className={cn('mt-4 min-h-28 rounded-2xl border p-4 sm:p-5', outline, dark ? 'bg-white/[0.025]' : 'bg-white')}>
                 <AnimatePresence mode="wait">
-                  <motion.div key={activeTab} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
-                    {activeTab === 'description' && <p className={cn('whitespace-pre-line text-xs leading-7', quietText)}>{longDescription ?? description}</p>}
-                    {activeTab === 'specs' && (
-                      <dl className="grid gap-3 sm:grid-cols-2">
-                        {specs.map(spec => (
-                          <div key={spec.label} className={cn('flex flex-col gap-1 rounded-lg border p-3', outline)}>
-                            <dt className={cn('text-[10px]', quietText)}>{spec.label}</dt>
-                            <dd className="text-xs font-medium">{spec.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
+                  <motion.div key={activeTab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
+                    {activeTab === 'description' && (
+                      <div>
+                        <h3 className="mb-2 text-xs font-bold">{ar ? 'وصف المنتج' : 'Product description'}</h3>
+                        <p className={cn('whitespace-pre-line text-xs leading-8', quietText)}>{longDescription ?? description}</p>
+                      </div>
                     )}
-                    {activeTab === 'reviews' && <p className={cn('whitespace-pre-line text-xs leading-7', quietText)}>{reviewsBody}</p>}
+                    {activeTab === 'specs' && (
+                      <div>
+                        <h3 className="mb-3 text-xs font-bold">{ar ? 'المواصفات والتقنيات' : 'Specifications & technologies'}</h3>
+                        <dl className="grid gap-2 sm:grid-cols-2">
+                          {specs.map(spec => (
+                            <div key={spec.label} className={cn('flex min-h-16 flex-col justify-center gap-1.5 rounded-xl border p-3', outline, dark ? 'bg-white/[0.035]' : 'bg-stone-50/80')}>
+                              <dt className={cn('text-[10px]', quietText)}>{spec.label}</dt>
+                              <dd className="break-words text-xs font-semibold">{spec.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
+                    {activeTab === 'reviews' && (
+                      <div>
+                        <h3 className="mb-2 text-xs font-bold">{ar ? 'آراء العملاء' : 'Customer reviews'}</h3>
+                        <p className={cn('whitespace-pre-line text-xs leading-8', quietText)}>{reviewsBody}</p>
+                      </div>
+                    )}
                   </motion.div>
                 </AnimatePresence>
               </div>

@@ -4,7 +4,7 @@ import './admin.css'
 
 type Row = Record<string, unknown> & { id?: string | number }
 type Section = 'overview'|'orders'|'products'|'categories'|'services'|'quotes'|'customers'|'subscriptions'|'invoices'|'support'|'pages'|'articles'|'promotions'|'payments'|'hostingPlans'|'domains'|'banners'|'navigation'|'roles'|'reports'|'notifications'|'audit'|'storeSettings'|'settings'
-type Field = {key:string;label:string;type?:'number'|'textarea'|'select'|'file';required?:boolean;options?:{value:string;label:string}[]}
+type Field = {key:string;label:string;type?:'number'|'textarea'|'select'|'file'|'datetime-local';required?:boolean;options?:{value:string;label:string}[]}
 type Resource = {title:string;path:string;editable?:boolean;fields?:Field[]}
 type Envelope<T> = {data:T;meta?:{total?:number}}
 const resources:Partial<Record<Section,Resource>> = {
@@ -16,7 +16,31 @@ const resources:Partial<Record<Section,Resource>> = {
  payments:{title:'عمليات الدفع',path:'/api/v1/admin/payments'},
  hostingPlans:{title:'باقات الاستضافة',path:'/api/v1/admin/hosting/plans',editable:true,fields:[{key:'name',label:'اسم الباقة',required:true},{key:'slug',label:'الرابط المختصر',required:true},{key:'monthlyPrice',label:'السعر الشهري',type:'number'},{key:'annualPrice',label:'السعر السنوي',type:'number'},{key:'features',label:'المميزات',type:'textarea'},{key:'status',label:'الحالة'}]},
  domains:{title:'النطاقات',path:'/api/v1/admin/domains'},
- banners:{title:'البنرات والإعلانات',path:'/api/v1/admin/content/banners',editable:true,fields:[{key:'title',label:'العنوان',required:true},{key:'imageUrl',label:'رابط الصورة'},{key:'targetUrl',label:'رابط الوجهة'},{key:'position',label:'الموضع'},{key:'status',label:'الحالة'}]},
+ banners:{title:'بنرات الصفحة الرئيسية',path:'/api/v1/admin/content/banners',editable:true,fields:[
+  {key:'title',label:'العنوان الرئيسي (عربي)',required:true},
+  {key:'titleEn',label:'العنوان الرئيسي (إنجليزي)',required:true},
+  {key:'eyebrow',label:'النص العلوي (عربي)'},
+  {key:'eyebrowEn',label:'النص العلوي (إنجليزي)'},
+  {key:'accent',label:'النص المميز (عربي)',required:true},
+  {key:'accentEn',label:'النص المميز (إنجليزي)',required:true},
+  {key:'description',label:'الوصف (عربي)',type:'textarea'},
+  {key:'descriptionEn',label:'الوصف (إنجليزي)',type:'textarea'},
+  {key:'imageUrl',label:'صورة البنر',type:'file'},
+  {key:'imageAlt',label:'وصف الصورة (عربي)'},
+  {key:'imageAltEn',label:'وصف الصورة (إنجليزي)'},
+  {key:'primaryLabel',label:'نص الزر الأساسي (عربي)',required:true},
+  {key:'primaryLabelEn',label:'نص الزر الأساسي (إنجليزي)',required:true},
+  {key:'primaryTarget',label:'وجهة الزر الأساسي',type:'select',required:true,options:[{value:'templates',label:'القوالب'},{value:'services',label:'الخدمات'},{value:'hosting',label:'الاستضافة'},{value:'contact',label:'اتصل بنا'},{value:'about',label:'من نحن'}]},
+  {key:'secondaryLabel',label:'نص الزر الثانوي (عربي)'},
+  {key:'secondaryLabelEn',label:'نص الزر الثانوي (إنجليزي)'},
+  {key:'secondaryTarget',label:'وجهة الزر الثانوي',type:'select',options:[{value:'templates',label:'القوالب'},{value:'services',label:'الخدمات'},{value:'hosting',label:'الاستضافة'},{value:'contact',label:'اتصل بنا'},{value:'about',label:'من نحن'}]},
+  {key:'note',label:'النص السفلي (عربي)'},
+  {key:'noteEn',label:'النص السفلي (إنجليزي)'},
+  {key:'position',label:'ترتيب الشريحة',type:'number',required:true},
+  {key:'startsAt',label:'موعد بدء العرض',type:'datetime-local'},
+  {key:'endsAt',label:'موعد انتهاء العرض',type:'datetime-local'},
+  {key:'status',label:'حالة البنر',type:'select',required:true,options:[{value:'active',label:'منشور'},{value:'draft',label:'مسودة / متوقف'}]}
+]},
  navigation:{title:'قوائم التنقل',path:'/api/v1/admin/content/navigation',editable:true,fields:[{key:'label',label:'اسم الرابط',required:true},{key:'href',label:'الرابط',required:true},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة'}]},
  roles:{title:'الأدوار والصلاحيات',path:'/api/v1/admin/roles'},
  reports:{title:'التقارير',path:'/api/v1/admin/reports/summary'},notifications:{title:'الإشعارات',path:'/api/v1/admin/notifications'},
@@ -41,6 +65,12 @@ const metrics=[{key:'orders',label:'إجمالي الطلبات',path:'/api/v1/a
 function unpack<T>(v:T|Envelope<T>){return v&&typeof v==='object'&&'data'in v?v as Envelope<T>:{data:v as T}}
 function val(v:unknown){if(v===null||v===undefined||v==='')return '—';if(typeof v==='boolean')return v?'نعم':'لا';return typeof v==='object'?JSON.stringify(v):String(v)}
 function title(row:Row){return val(row.name??row.title??row.metric??row.orderNumber??row.email??row.id)}
+function toLocalDateTime(value:unknown){
+ if(!value)return ''
+ const date=new Date(String(value))
+ if(Number.isNaN(date.getTime()))return String(value).slice(0,16)
+ return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
 export function AdminApp(){
  const [section,setSection]=useState<Section>('overview'),[drawer,setDrawer]=useState(false),[admin,setAdmin]=useState<Row|null>(null),[checked,setChecked]=useState(false)
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[authError,setAuthError]=useState('')
@@ -58,20 +88,54 @@ export function AdminApp(){
  useEffect(()=>{if(!admin||section!=='products')return;let cancelled=false;void api.get<Row[]|Envelope<Row[]>>('/api/v1/admin/categories?page=1&pageSize=100').then(r=>{const x=unpack(r.data);if(!cancelled)setCategoryOptions((Array.isArray(x.data)?x.data:[]).flatMap(row=>row.id&&row.name?[{value:String(row.id),label:String(row.name)}]:[]))}).catch(()=>{if(!cancelled)setCategoryOptions([])});return()=>{cancelled=true}},[admin,section])
  const loadCounts=useCallback(async()=>{if(!admin)return;setMetricsBusy(true);const pairs=await Promise.all(metrics.map(async m=>{try{const r=await api.get<Row[]|Envelope<Row[]>>(m.path);const x=unpack(r.data);return [m.key,x.meta?.total??(Array.isArray(x.data)?x.data.length:0)] as const}catch{return [m.key,null] as const}}));setCounts(Object.fromEntries(pairs));setMetricsBusy(false)},[admin])
  useEffect(()=>{if(section==='overview')void loadCounts()},[section,loadCounts])
- async function uploadProductImage(file:File){
+ async function uploadResourceImage(file:File,fieldKey='imageUrl'){
   if(file.size>4*1024*1024){setError('حجم الصورة يتجاوز الحد الأقصى 4 ميجابايت.');return}
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setError('الصيغ المدعومة هي JPG وPNG وWebP فقط.');return}
   const form=new FormData();form.append('file',file)
+  const endpoint=section==='banners'?'/api/v1/admin/content/banner-images':'/api/v1/admin/product-images'
   setImageUploading(true);setError('');setNotice('')
-  try{const response=await api.post<{data:{id:string;url:string}}>('/api/v1/admin/product-images',form);const url=response.data.data.url;setValues(current=>({...current,imageUrl:url}));setNotice('تم رفع الصورة وحفظها في قاعدة البيانات')}
+  try{
+   const response=await api.post<{data:{id:string;url:string}}>(endpoint,form)
+   setValues(current=>({...current,[fieldKey]:response.data.data.url}))
+   setNotice(section==='banners'?'تم رفع صورة البنر وحفظها في قاعدة البيانات':'تم رفع الصورة وحفظها في قاعدة البيانات')
+  }
   catch(e){setError(e instanceof Error?e.message:'تعذر رفع الصورة')}
   finally{setImageUploading(false)}
  }
  async function login(e:FormEvent){e.preventDefault();setLoading(true);setAuthError('');try{const r=await api.post<Row>('/api/v1/admin/auth/login',{email,password});setAdmin(unpack(r.data).data);setPassword('')}catch(e){setAuthError(e instanceof Error?e.message:'تعذر تسجيل الدخول')}finally{setLoading(false)}}
  async function logout(){try{await api.post('/api/v1/admin/auth/logout')}catch{}setAdmin(null);setRows([]);setSection('overview')}
- function newRecord(){setCreating(true);setEditing(null);setValues(Object.fromEntries((resource?.fields??[]).map(f=>[f.key,''])))}
- function editRecord(row:Row){setEditing(row);setCreating(false);setValues(Object.fromEntries((resource?.fields??[]).map(f=>[f.key,row[f.key]===undefined?'':String(row[f.key])])))}
- async function save(e:FormEvent){e.preventDefault();if(!resource)return;const body:Record<string,unknown>={};for(const f of resource.fields??[]){const v=values[f.key]??'';body[f.key]=f.type==='number'?(v===''?null:Number(v)):v==='true'?true:v==='false'?false:v}setLoading(true);setError('');try{if(editing?.id!==undefined)await api.patch(resource.path+'/'+encodeURIComponent(String(editing.id)),body);else await api.post(resource.path,body);setCreating(false);setEditing(null);setNotice('تم حفظ التغييرات');await load()}catch(e){setError(e instanceof Error?e.message:'تعذر الحفظ')}finally{setLoading(false)}}
+ function newRecord(){
+  setCreating(true);setEditing(null)
+  const initial=Object.fromEntries((resource?.fields??[]).map(f=>[f.key,'']))
+  if(section==='banners'){
+   initial.position=String(total+1)
+   initial.status='active'
+   initial.primaryTarget='templates'
+   initial.secondaryTarget='services'
+  }
+  setValues(initial)
+ }
+ function editRecord(row:Row){setEditing(row);setCreating(false);setValues(Object.fromEntries((resource?.fields??[]).map(f=>[f.key,row[f.key]===undefined?'':f.type==='datetime-local'?toLocalDateTime(row[f.key]):String(row[f.key])])))}
+ async function save(e:FormEvent){
+  e.preventDefault();if(!resource)return
+  if(section==='banners'&&values.startsAt&&values.endsAt&&new Date(values.endsAt).getTime()<=new Date(values.startsAt).getTime()){
+   setError('موعد انتهاء البنر يجب أن يكون بعد موعد بدايته.');return
+  }
+  const body:Record<string,unknown>={}
+  for(const f of resource.fields??[]){
+   const v=values[f.key]??''
+   body[f.key]=f.type==='number'?(v===''?null:Number(v))
+    :f.type==='datetime-local'?(v?new Date(v).toISOString():null)
+    :v==='true'?true:v==='false'?false:v
+  }
+  setLoading(true);setError('')
+  try{
+   if(editing?.id!==undefined)await api.patch(resource.path+'/'+encodeURIComponent(String(editing.id)),body)
+   else await api.post(resource.path,body)
+   setCreating(false);setEditing(null);setNotice('تم حفظ التغييرات');await load()
+  }catch(e){setError(e instanceof Error?e.message:'تعذر الحفظ')}
+  finally{setLoading(false)}
+ }
  async function sendBroadcast(e:FormEvent){
   e.preventDefault()
   if(!broadcastTitle.trim()||!broadcastMessage.trim())return
@@ -91,6 +155,19 @@ export function AdminApp(){
   finally{setLoading(false)}
  }
  async function remove(row:Row){if(!resource||row.id===undefined||!window.confirm('تأكيد حذف هذا السجل؟'))return;setLoading(true);try{await api.delete(resource.path+'/'+encodeURIComponent(String(row.id)));setNotice('تم حذف السجل');await load()}catch(e){setError(e instanceof Error?e.message:'تعذر الحذف')}finally{setLoading(false)}}
+ async function toggleBannerStatus(row:Row){
+  if(!resource||row.id===undefined)return
+  const body=Object.fromEntries(Object.entries(row).filter(([key])=>!['id','createdAt','updatedAt'].includes(key)))
+  const currentStatus=String(row.status??'draft').toLowerCase()
+  body.status=currentStatus==='active'||currentStatus==='published'?'draft':'active'
+  setLoading(true);setError('')
+  try{
+   await api.patch(resource.path+'/'+encodeURIComponent(String(row.id)),body)
+   setNotice(body.status==='active'?'تم نشر البنر':'تم إيقاف البنر')
+   await load()
+  }catch(e){setError(e instanceof Error?e.message:'تعذر تحديث حالة البنر')}
+  finally{setLoading(false)}
+ }
  const shown=useMemo(()=>rows,[rows]),pages=Math.max(1,Math.ceil(total/20)),active=nav.find(x=>x.key===section)?.label
  if(!configured)return <main className="ad-setup" dir="rtl"><section><b className="ad-logo">W.</b><h1>تهيئة لوحة WEBORA</h1><p>أضف متغير البيئة <code>VITE_API_BASE_URL</code> إلى إعدادات البناء في Render، ثم نفّذ واجهات الإدارة الموضحة في عقد التكامل.</p><a href="https://github.com/WWW-Alhnani-COM/WEBORA/blob/feat/webora-admin-frontend/docs/ADMIN_BACKEND_CONTRACTS.md">وثيقة عقود Backend ↗</a><small>لا يتم عرض بيانات أو إحصاءات تجريبية.</small></section></main>
  if(!checked)return <main className="ad-loading" dir="rtl">جارٍ التحقق من جلسة الإدارة…</main>
@@ -103,8 +180,23 @@ export function AdminApp(){
  {section==='overview'&&<><div className="ad-heading"><div><small>WEBORA WORKSPACE</small><h1>نظرة عامة</h1><p>ملخص مباشر للبيانات المسترجعة من الخادم.</p></div><button className="ad-secondary" onClick={()=>void loadCounts()}>↻ تحديث</button></div><div className="ad-metrics">{metrics.map(m=><article key={m.key}><span>{m.icon}</span><p>{m.label}</p><b>{metricsBusy?'…':counts[m.key]===null||counts[m.key]===undefined?'—':counts[m.key]}</b><small>وفق استجابة API</small></article>)}</div><div className="ad-panel"><h2>الوصول السريع</h2><div className="ad-shortcuts">{nav.filter(n=>['orders','products','quotes','customers','invoices','support'].includes(n.key)).map(n=><button key={n.key} onClick={()=>setSection(n.key)}>{n.icon}　{n.label}　←</button>)}</div></div></>}
  {resource&&<><div className="ad-heading"><div><small>MANAGEMENT WORKSPACE</small><h1>{resource.title}</h1><p>إدارة البيانات من خلال واجهات الخادم.</p></div>{resource.editable&&!creating&&!editing&&<button className="ad-primary" onClick={newRecord}>＋ إضافة جديد</button>}</div>
  {section==='notifications'&&<form className="ad-panel ad-editor ad-broadcast" onSubmit={sendBroadcast}><div className="ad-panel-head"><h2>إرسال إشعار لجميع العملاء</h2><span>داخل الموقع فقط</span></div><div className="ad-fields"><label>عنوان الإشعار<input required maxLength={120} value={broadcastTitle} onChange={e=>setBroadcastTitle(e.target.value)} placeholder="مثال: تحديث جديد في المتجر"/></label><label className="wide">نص الإشعار<textarea required maxLength={2000} rows={4} value={broadcastMessage} onChange={e=>setBroadcastMessage(e.target.value)} placeholder="اكتب الرسالة التي ستظهر لجميع العملاء…"/></label></div><div className="ad-actions"><button className="ad-primary" disabled={broadcastBusy}>{broadcastBusy?'جارٍ الإرسال…':'إرسال لجميع العملاء'}</button></div></form>}
- {(creating||editing)?<form className="ad-panel ad-editor" onSubmit={save}><div className="ad-panel-head"><h2>{creating?'إضافة سجل':'تعديل السجل'}</h2><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div><div className="ad-fields">{(resource.fields??[]).map(f=><label key={f.key} className={f.type==='textarea'||f.type==='file'?'wide':''}>{f.label}{f.type==='file'?<div className='ad-file-field'><input type='file' accept='image/jpeg,image/png,image/webp' onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProductImage(file)}}/><small>JPG أو PNG أو WebP · الحد الأقصى 4 ميجابايت</small>{values.imageUrl&&<a href={String(values.imageUrl)} target='_blank' rel='noreferrer'>عرض الصورة المحفوظة ↗</a>}{imageUploading&&<small>جارٍ رفع الصورة…</small>}</div>:f.type==='textarea'?<textarea rows={4} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>:f.type==='select'?<select required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}><option value=''>اختر…</option>{(f.key==='categoryId'?categoryOptions:f.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<input type={f.type==='number'?'number':'text'} min={f.type==='number'?'0':undefined} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</label>)}</div><div className="ad-actions"><button className="ad-primary" disabled={loading||imageUploading}>{imageUploading?'جارٍ رفع الصورة…':loading?'جارٍ الحفظ…':'حفظ التغييرات'}</button><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div></form>
- :<div className="ad-panel"><div className="ad-toolbar"><div><b>{resource.title}</b><small>{total} سجل</small></div><div className="ad-search"><input placeholder="بحث…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><button onClick={()=>void load()}>بحث</button></div></div><div className="ad-table-wrap">{loading?<div className="ad-empty">جارٍ تحميل البيانات…</div>:shown.length===0?<div className="ad-empty"><b>لا توجد بيانات لعرضها</b><span>ستظهر السجلات هنا عند توفرها في الخادم.</span></div>:<table><thead><tr><th>السجل</th>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><th key={k}>{k}</th>)}<th>إجراءات</th></tr></thead><tbody>{shown.map((row,i)=><tr key={String(row.id??i)}><td><b>{title(row)}</b><small>#{val(row.id)}</small></td>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><td key={k}>{val(row[k])}</td>)}<td>{(resource.editable||section==='notifications')&&<div className="ad-row-actions">{resource.editable&&<><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void remove(row)}>حذف</button></>}{section==='notifications'&&row.isRead!==true&&<button onClick={()=>void markNotificationRead(row)}>تحديد كمقروء</button>}</div>}</td></tr>)}</tbody></table>}</div><div className="ad-pagination"><span>صفحة {page} من {pages}</span><div><button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)}>السابق</button><button disabled={page>=pages||loading} onClick={()=>setPage(p=>p+1)}>التالي</button></div></div></div>}</>}
+ {(creating||editing)?<form className="ad-panel ad-editor" onSubmit={save}><div className="ad-panel-head"><h2>{creating?'إضافة سجل':'تعديل السجل'}</h2><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div><div className="ad-fields">{(resource.fields??[]).map(f=><label key={f.key} className={f.type==='textarea'||f.type==='file'?'wide':''}>{f.label}{f.type==='file'?<div className='ad-file-field'><input type='file' accept='image/jpeg,image/png,image/webp' onChange={e=>{const file=e.target.files?.[0];if(file)void uploadResourceImage(file,f.key)}}/><small>JPG أو PNG أو WebP · الحد الأقصى 4 ميجابايت</small>{values[f.key]&&<><a href={String(values[f.key])} target='_blank' rel='noreferrer'>عرض الصورة المحفوظة ↗</a><img className='ad-upload-preview' src={String(values[f.key])} alt='معاينة صورة البنر' /></>}{imageUploading&&<small>جارٍ رفع الصورة…</small>}</div>:f.type==='textarea'?<textarea rows={4} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>:f.type==='select'?<select required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}><option value=''>اختر…</option>{(f.key==='categoryId'?categoryOptions:f.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<input type={f.type==='number'?'number':f.type==='datetime-local'?'datetime-local':'text'} min={f.type==='number'?(f.key==='position'?'1':'0'):undefined} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</label>)}</div>{section==='banners'&&<div className="ad-banner-editor-preview" dir="rtl"><div className="ad-banner-preview-content"><small>{values.eyebrow||'النص العلوي للبنر'}</small><h3>{values.title||'عنوان البنر الرئيسي'}<span>{values.accent||'النص المميز'}</span></h3><p>{values.description||'سيظهر وصف البنر هنا بعد إدخاله.'}</p><div><b>{values.primaryLabel||'الزر الأساسي'}</b>{values.secondaryLabel&&<span>{String(values.secondaryLabel)}</span>}</div></div>{values.imageUrl&&<img src={String(values.imageUrl)} alt={String(values.imageAlt||'معاينة البنر')}/>}</div>}<div className="ad-actions"><button className="ad-primary" disabled={loading||imageUploading}>{imageUploading?'جارٍ رفع الصورة…':loading?'جارٍ الحفظ…':'حفظ التغييرات'}</button><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div></form>
+ :<div className="ad-panel"><div className="ad-toolbar"><div><b>{resource.title}</b><small>{total} سجل</small></div><div className="ad-search"><input placeholder="بحث…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><button onClick={()=>void load()}>بحث</button></div></div><div className="ad-table-wrap">
+ {loading?<div className="ad-empty">جارٍ تحميل البيانات…</div>:shown.length===0?<div className="ad-empty"><b>لا توجد بيانات لعرضها</b><span>ستظهر السجلات هنا عند توفرها في الخادم.</span></div>:
+ section==='banners'?<table className="ad-banner-table">
+  <thead><tr><th>المعاينة</th><th>الشريحة</th><th>الأزرار</th><th>الترتيب</th><th>فترة العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+  <tbody>{shown.map((row,i)=><tr key={String(row.id??i)}>
+   <td>{row.imageUrl?<img className="ad-banner-thumb" src={String(row.imageUrl)} alt={String(row.imageAlt??row.title??'')}/>:<span className="ad-banner-thumb-fallback">W.</span>}</td>
+   <td><b>{val(row.title)}</b><small>{val(row.titleEn)}</small><small>#{val(row.id)}</small></td>
+   <td><b>{val(row.primaryLabel)}</b><small>{val(row.primaryTarget)}</small><small>{row.secondaryLabel?String(row.secondaryLabel):'—'}</small></td>
+   <td>{val(row.position)}</td>
+   <td><small>من: {val(row.startsAt)}</small><small>إلى: {val(row.endsAt)}</small></td>
+   <td><span className={String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'ad-status ad-status-active':'ad-status ad-status-draft'}>{String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'منشور':'مسودة / متوقف'}</span></td>
+   <td><div className="ad-row-actions"><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void toggleBannerStatus(row)}>{String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'إيقاف':'نشر'}</button><button onClick={()=>void remove(row)}>حذف</button></div></td>
+  </tr>)}</tbody>
+ </table>:
+ <table><thead><tr><th>السجل</th>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><th key={k}>{k}</th>)}<th>إجراءات</th></tr></thead><tbody>{shown.map((row,i)=><tr key={String(row.id??i)}><td><b>{title(row)}</b><small>#{val(row.id)}</small></td>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><td key={k}>{val(row[k])}</td>)}<td>{(resource.editable||section==='notifications')&&<div className="ad-row-actions">{resource.editable&&<><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void remove(row)}>حذف</button></>}{section==='notifications'&&row.isRead!==true&&<button onClick={()=>void markNotificationRead(row)}>تحديد كمقروء</button>}</div>}</td></tr>)}</tbody></table>}
+ </div><div className="ad-pagination"><span>صفحة {page} من {pages}</span><div><button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)}>السابق</button><button disabled={page>=pages||loading} onClick={()=>setPage(p=>p+1)}>التالي</button></div></div></div>}</>}
  {section==='settings'&&<><div className="ad-heading"><div><small>SYSTEM CONFIGURATION</small><h1>الإعدادات</h1><p>حالة تكامل الواجهة.</p></div></div><div className="ad-panel ad-settings"><h2>اتصال API</h2><p><span>عنوان الخادم</span><code>{getApiBaseUrl()}</code></p><p><span>الجلسة</span><b>HttpOnly cookies · credentials include</b></p><p><span>المستخدم</span><b>{val(admin.email)}</b></p><a href="https://github.com/WWW-Alhnani-COM/WEBORA/blob/feat/webora-admin-frontend/docs/ADMIN_BACKEND_CONTRACTS.md">وثيقة تكامل Backend ↗</a></div></>}
  </section><footer className="ad-footer">WEBORA Admin Workspace <span>واجهة الإدارة · {new Date().getFullYear()}</span></footer></main></div>
 }
