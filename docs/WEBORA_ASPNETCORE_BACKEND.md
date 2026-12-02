@@ -1,7 +1,7 @@
 # WEBORA ASP.NET Core Backend — Implementation Notes
 
 ## Approved stack
-ASP.NET Core Web API (.NET 9), C#, Entity Framework Core, Npgsql, PostgreSQL, ASP.NET Core Identity.
+ASP.NET Core Web API (.NET 10 LTS), C#, Entity Framework Core, Npgsql, PostgreSQL, ASP.NET Core Identity.
 
 ## Security and configuration
 - Admin sessions use secure, HttpOnly, SameSite=Strict cookies.
