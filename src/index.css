@@ -50,3 +50,16 @@
 .account-tabs button.active{border-bottom-color:#1b1d19;color:#1b1d19;font-weight:700}
 .account-empty .button{display:inline-flex;margin-top:10px;text-decoration:none}
 @media(max-width:650px){.category-discovery{padding-bottom:55px}.category-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.category-discovery-grid button{min-height:78px;padding:13px;gap:9px}.category-discovery-grid button strong{font-size:11px}.billing-switch{align-items:flex-start;flex-direction:column;gap:9px}.domain-search{flex-direction:column}.coupon-box{align-items:stretch}.coupon-box>button{align-self:flex-end}.account-tabs{margin-inline:-5px}.account-tabs button{padding:12px 10px}}
+
+
+/* Frontend architecture: supporting content pages and footer navigation. */
+.footer-nav{display:flex;flex-wrap:wrap;gap:9px 16px;max-width:620px}
+.footer-nav button{border:0;background:transparent;padding:3px 0;color:#777b73;font:inherit;font-size:10px;cursor:pointer}
+.footer-nav button:hover{color:#1b1d19}
+.static-content-panel{background:#fff;border:1px solid #e6e7e2;padding:28px;max-width:760px}
+.static-content-panel h2,.static-faq-item h2{font-size:17px;margin:0 0 10px}
+.static-content-panel p,.static-faq-item p{font-size:12px;color:#777b73;line-height:2}
+.static-faq-item{padding:20px 0;border-bottom:1px solid #e9ebe5}
+.static-faq-item:first-child{padding-top:0}
+.static-faq-item:last-child{border-bottom:0;padding-bottom:0}
+@media(max-width:650px){.footer-nav{gap:8px 12px}.static-content-panel{padding:20px}.static-content-panel .button{display:inline-flex}}
