@@ -104,6 +104,11 @@ function App() {
   const footer = <footer className="site-footer commerce-footer">
     <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
     <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
+    <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
+      {(['about','contact','faq','blog','privacy','terms','licenses','refunds'] as const).map(route => <button key={route} onClick={() => navigate(route)}>{({
+        about:t('من نحن','About'),contact:t('اتصل بنا','Contact'),faq:t('الأسئلة الشائعة','FAQ'),blog:t('المدونة','Blog'),privacy:t('الخصوصية','Privacy'),terms:t('الشروط','Terms'),licenses:t('التراخيص','Licenses'),refunds:t('الاسترداد','Refunds')
+      })[route]}</button>)}
+    </nav>
     <a href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a>
     <span>© {new Date().getFullYear()} WEBORA</span>
   </footer>
