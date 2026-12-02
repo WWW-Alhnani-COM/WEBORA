@@ -1,6 +1,6 @@
 import type { ApiErrorPayload, ApiRequestOptions, ApiResult } from './types'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 let accessTokenProvider: (() => string | null | Promise<string | null>) | undefined
 
 export class ApiError extends Error {
@@ -32,19 +32,19 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   const { body, token, headers: suppliedHeaders, ...requestOptions } = options
   const headers = new Headers(suppliedHeaders)
-  if (body !== undefined && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  if (body !== undefined && !(typeof FormData !== 'undefined' && body instanceof FormData)) headers.set('Content-Type', 'application/json')
   headers.set('Accept', 'application/json')
 
   const accessToken = token ?? await accessTokenProvider?.()
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  if (accessToken) headers.set('Authorization', \`Bearer \${accessToken}\`)
 
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const normalizedPath = path.startsWith('/') ? path : \`/\${path}\`
   let response: Response
   try {
-    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+    response = await fetch(\`\${API_BASE_URL}\${normalizedPath}\`, {
       ...requestOptions,
       headers,
-      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : typeof FormData !== 'undefined' && body instanceof FormData ? body : JSON.stringify(body),
       credentials: requestOptions.credentials ?? 'include',
     })
   } catch (error) {
@@ -52,7 +52,17 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   const contentType = response.headers.get('content-type') ?? ''
-  const payload: unknown = response.status === 204 ? undefined : contentType.includes('application/json') ? await response.json() : await response.text()
+  let payload: unknown
+  try {
+    payload = response.status === 204
+      ? undefined
+      : contentType.includes('application/json')
+        ? await response.json()
+        : await response.text()
+  } catch {
+    throw new ApiError('The server returned an unreadable response.', response.status, { code: 'INVALID_RESPONSE' })
+  }
+
   if (!response.ok) {
     const errorPayload = typeof payload === 'object' && payload !== null ? payload as ApiErrorPayload : undefined
     const message = errorPayload?.message ?? (typeof payload === 'string' && payload ? payload : response.statusText || 'Request failed')
