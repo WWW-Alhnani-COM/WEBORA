@@ -63,6 +63,18 @@ public static class AdminDto
         });
 }
 
+public static class CustomerAuthRules
+{
+    public const string CustomerRole = "customer";
+    public const string DisplayNameClaim = "webora:display_name";
+
+    public static bool IsReservedAdminEmail(string? email) =>
+        string.Equals(email?.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
+
+    public static bool CanAuthenticateAsCustomer(string? email, bool hasCustomerRole) =>
+        hasCustomerRole && !IsReservedAdminEmail(email);
+}
+
 public static class RolePermissions
 {
     public const string SoleAdminRole = "super_admin";

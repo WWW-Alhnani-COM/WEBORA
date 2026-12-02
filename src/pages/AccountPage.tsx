@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
-import { api, apiPaths } from '../lib/api'
+import { api, apiPaths, ApiError } from '../lib/api'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 type AuthForm = { name: string; email: string; password: string; confirmPassword: string }
@@ -68,8 +68,10 @@ export function AccountPage() {
         setSignedIn(true)
         setForm(initialForm)
       }
-    } catch {
-      setAuthError(t('تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.','We could not complete this action. Please review your details and try again.'))
+    } catch (error) {
+      setAuthError(error instanceof ApiError && error.message
+        ? error.message
+        : t('تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.','We could not complete this action. Please review your details and try again.'))
     } finally {
       setAuthLoading(false)
     }
@@ -99,8 +101,8 @@ export function AccountPage() {
             {sessionLoading && <div className="form-feedback" role="status">{t('جارٍ التحقق من الجلسة…','Checking your session…')}</div>}
             {mode === 'register' && <label>{t('الاسم الكامل','Full name')}<input required minLength={2} autoComplete="name" value={form.name} onChange={event => update('name', event.target.value)} /></label>}
             <label>{t('البريد الإلكتروني','Email address')}<input type="email" autoComplete="email" required value={form.email} onChange={event => update('email', event.target.value)} placeholder="name@example.com" /></label>
-            {mode !== 'forgot' && <label>{t('كلمة المرور','Password')}<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={8} value={form.password} onChange={event => update('password', event.target.value)} /></label>}
-            {mode === 'register' && <label>{t('تأكيد كلمة المرور','Confirm password')}<input type="password" autoComplete="new-password" required minLength={8} value={form.confirmPassword} onChange={event => update('confirmPassword', event.target.value)} /></label>}
+            {mode !== 'forgot' && <label>{t('كلمة المرور','Password')}<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required minLength={12} value={form.password} onChange={event => update('password', event.target.value)} /></label>}
+            {mode === 'register' && <label>{t('تأكيد كلمة المرور','Confirm password')}<input type="password" autoComplete="new-password" required minLength={12} value={form.confirmPassword} onChange={event => update('confirmPassword', event.target.value)} /></label>}
             {mode === 'login' && <button className="account-forgot" type="button" onClick={() => { setMode('forgot'); setAuthError(''); setAuthMessage('') }}>{t('هل نسيت كلمة المرور؟','Forgot password?')}</button>}
             {authError && <div className="form-feedback form-feedback-error" role="alert">{authError}</div>}
             {authMessage && <div className="form-feedback form-feedback-success" role="status">{authMessage}</div>}
