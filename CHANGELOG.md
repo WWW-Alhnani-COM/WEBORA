@@ -189,3 +189,13 @@
 - Returns HTTP 200 with `status: ready` and `database: connected` when the database is reachable.
 - Returns HTTP 503 with a generic unhealthy response when the database cannot be reached; internal exception details are logged server-side and are not exposed to clients.
 - Validation: source-level review completed; build and live endpoint verification are pending deployment.
+
+
+## Unreleased — One-time administrator password recovery
+
+- Added an anonymous recovery endpoint that remains disabled unless `ADMIN_PASSWORD_RECOVERY_TOKEN` is configured with at least 32 characters.
+- Requires the recovery secret in a dedicated request header, compares it in constant time, and only permits recovery of the existing `super_admin` account.
+- Uses ASP.NET Core Identity password-reset tokens and the configured password policy; never stores or logs the new password or recovery secret.
+- Persists one-time token consumption in the administrator's Identity token store and returns a generic response.
+- Added operator instructions for configuring a temporary Render secret, performing the reset, and immediately removing the secret.
+- Validation: source review completed; .NET build and live recovery/login tests remain pending deployment and operator configuration.
