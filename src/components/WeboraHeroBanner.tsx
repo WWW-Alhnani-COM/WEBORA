@@ -28,7 +28,7 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate, placement = 'he
   const touchStartX = useRef<number | null>(null)
   const reduceMotion = useReducedMotion()
   const slide = slides[activeSlide]
-  const settings = slides[0]
+  const settings = slide ?? slides[0]
   const move = (direction: number) => setActiveSlide(current => (current + direction + slides.length) % slides.length)
   useEffect(() => {
     if (paused || reduceMotion || settings?.autoPlay === false || slides.length < 2) return
@@ -57,7 +57,7 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate, placement = 'he
     <div className={'webora-banner-frame ' + ratioClass(settings.desktopAspectRatio)} data-mobile-ratio={ratioClass(settings.mobileAspectRatio)} style={{ borderRadius: 'var(--banner-radius)' }}>
       <AnimatePresence mode='wait' initial={false}><motion.article key={slide.id ?? activeSlide} className='webora-banner-slide'
         initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} transition={{ duration: 0.35 }}>
-        {slide.imageUrl && <picture className='webora-banner-picture'>{slide.mobileImageUrl && <source media='(max-width: 640px)' srcSet={slide.mobileImageUrl} />}<img src={slide.imageUrl} alt={slide.imageAlt || ''} className='webora-banner-image' /></picture>}
+        {(slide.imageUrl || slide.mobileImageUrl) && <picture className='webora-banner-picture'>{slide.mobileImageUrl && <source media='(max-width: 640px)' srcSet={slide.mobileImageUrl} />}<img src={slide.imageUrl || slide.mobileImageUrl} alt={slide.imageAlt || ''} className='webora-banner-image' /></picture>}
         <div className='webora-banner-overlay' aria-hidden='true' />
         <div className={'webora-banner-copy webora-banner-align-' + (settings.contentAlignment || 'start')}>
           {slide.eyebrow && <span className='webora-banner-eyebrow'>{slide.eyebrow}</span>}
