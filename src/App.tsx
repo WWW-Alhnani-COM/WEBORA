@@ -80,7 +80,7 @@ function App() {
   </footer>
 
   const templateCard = (item: Template) => <article className="product-card" key={item.id}>
-    <button className="product-preview" onClick={() => setSelectedTemplate(item)} aria-label={t('عرض تفاصيل القالب','View template details')}>
+    <button className="product-preview" onClick={() => { setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
       <span className="preview-window"><i /><i /><i /></span><span className="preview-layout"><b>{item.id === 'dashboard' ? '01 / DATA' : item.id === 'realestate' ? 'PROPERTY' : 'WEBORA'}</b><strong>{ar ? item.name : item.categoryEn}</strong><small>{item.stack}</small><em>↗</em></span>
       {item.badge && <span className="product-badge">{ar ? item.badge : item.id === 'dashboard' ? 'NEW' : 'POPULAR'}</span>}
     </button>
