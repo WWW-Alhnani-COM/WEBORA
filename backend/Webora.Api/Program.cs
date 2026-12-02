@@ -123,8 +123,9 @@ app.MapGet("/api/v1/catalog/products", async (HttpRequest request, AppDbContext 
     var categoryId = request.Query["categoryId"].ToString();
     var categories = await db.Records.AsNoTracking()
         .Where(x => x.Resource == "categories" && !x.Archived).ToListAsync();
-    var categoryNames = categories.Where(x => IsPublished(x.Payload))
-        .ToDictionary(x => x.Id.ToString(), x => ReadString(x.Payload, "name"));
+    var publishedCategories = categories.Where(x => IsPublished(x.Payload)).ToList();
+    var categoryNames = publishedCategories.ToDictionary(x => x.Id.ToString(), x => ReadString(x.Payload, "name"));
+    var categoryEnglishNames = publishedCategories.ToDictionary(x => x.Id.ToString(), x => ReadString(x.Payload, "nameEn"));
     var products = await db.Records.AsNoTracking()
         .Where(x => x.Resource == "products" && !x.Archived)
         .OrderByDescending(x => x.CreatedAt).ToListAsync();
@@ -138,7 +139,9 @@ app.MapGet("/api/v1/catalog/products", async (HttpRequest request, AppDbContext 
     var data = visible.Skip((page - 1) * size).Take(size).Select(x =>
     {
         var row = (Dictionary<string, object?>)ToRecord(x);
-        row["categoryName"] = categoryNames[ReadString(x.Payload, "categoryId")!];
+        var categoryKey = ReadString(x.Payload, "categoryId")!;
+        row["categoryName"] = categoryNames[categoryKey];
+        row["categoryNameEn"] = categoryEnglishNames[categoryKey];
         return row;
     }).ToArray();
     return Results.Ok(new { data, meta = new { page, pageSize = size, total = visible.Count } });
@@ -153,12 +156,13 @@ app.MapGet("/api/v1/catalog/products/{slug}", async (string slug, AppDbContext d
         && IsPublished(x.Payload));
     if (product is null) return Results.NotFound(new ApiError("NOT_FOUND", "المنتج غير موجود أو غير منشور."));
     var categoryId = ReadString(product.Payload, "categoryId");
-    var category = categoryId is null ? null : await db.Records.AsNoTracking()
-        .FirstOrDefaultAsync(x => x.Resource == "categories" && x.Id.ToString() == categoryId && !x.Archived);
+    var category = Guid.TryParse(categoryId, out var categoryGuid) ? await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Resource == "categories" && x.Id == categoryGuid && !x.Archived) : null;
     if (category is null || !IsPublished(category.Payload))
         return Results.NotFound(new ApiError("NOT_FOUND", "المنتج غير متاح حالياً."));
     var row = (Dictionary<string, object?>)ToRecord(product);
     row["categoryName"] = ReadString(category.Payload, "name");
+    row["categoryNameEn"] = ReadString(category.Payload, "nameEn");
     return Results.Ok(new { data = row });
 });
 
