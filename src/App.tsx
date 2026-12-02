@@ -12,7 +12,7 @@ import { CheckoutPage } from './pages/CheckoutPage'
 import { AccountPage } from './pages/AccountPage'
 import { ContentPage } from './pages/ContentPage'
 import { AdminApp } from './admin/AdminApp'
-'
+
 type Language = 'ar' | 'en'
 type Page = PageRoute
 function App() {
