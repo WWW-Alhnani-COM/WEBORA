@@ -37,7 +37,8 @@ This document is the implementation hand-off for the future backend. All paths b
 | GET | `/api/v1/catalog/products` | Search/filter published templates |
 | GET | `/api/v1/catalog/products/:slug` | Product details |
 | GET | `/api/v1/services` | Service catalog |
-| POST | `/api/v1/service-requests` | Submit a quote request |\n| POST | `/api/v1/contact-messages` | Submit a public contact message |
+| POST | `/api/v1/service-requests` | Submit a quote request |
+| POST | `/api/v1/contact-messages` | Submit a public contact message |
 
 Quote request payload: `{ name, email, serviceId, budget?, details }`.
 
@@ -87,6 +88,8 @@ Quote request payload: `{ name, email, serviceId, budget?, details }`.
 }
 ```
 
+The backend must replace the literal `{SESSION_ID}` token in the supplied success URL with its opaque payment/session reference. The frontend then requests payment status from `GET /api/v1/payments/:paymentId` and displays only the server-verified result.
+
 The backend must:
 1. Re-fetch product/plan prices from its trusted catalog and recalculate totals.
 2. Create an order in a pending state and a payment attempt with an idempotency key.
@@ -94,7 +97,8 @@ The backend must:
 4. Return only the HTTPS hosted checkout URL and opaque session reference.
 5. Verify provider webhooks (signature, event idempotency, amount, currency, order reference).
 6. Mark an order paid only after a verified provider event or server-side status confirmation.
-7. Never accept card numbers, CVV, API secrets, or provider signatures from this frontend.\n8. Return a status payload such as `{ "status": "paid" | "pending" | "failed" }` only after checking the authoritative order/payment state.
+7. Never accept card numbers, CVV, API secrets, or provider signatures from this frontend.
+8. Return a status payload such as `{ "status": "paid" | "pending" | "failed" }` only after checking the authoritative order/payment state.
 
 The frontend adapter lives in `src/lib/payments/checkout.ts` and implements `HostedPaymentProvider`. Provider-specific SDKs and secrets belong in the backend, not the browser.
 
