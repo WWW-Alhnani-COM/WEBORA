@@ -73,6 +73,11 @@ public static class RolePermissions
     public static string[] For(string role) =>
         IsAdminRole(role) ? ["*"] : [];
 
+    public static bool IsSoleAdmin(ClaimsPrincipal principal, string? configuredEmail) =>
+        !string.IsNullOrWhiteSpace(configuredEmail) &&
+        principal.IsInRole(SoleAdminRole) &&
+        string.Equals(principal.FindFirstValue(ClaimTypes.Email), configuredEmail, StringComparison.OrdinalIgnoreCase);
+
     public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
         principal.IsInRole(SoleAdminRole);
 }
