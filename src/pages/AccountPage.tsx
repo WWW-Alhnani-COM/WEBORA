@@ -68,8 +68,10 @@ export function AccountPage() {
         setSignedIn(true)
         setForm(initialForm)
       }
-    } catch {
-      setAuthError(t('تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.','We could not complete this action. Please review your details and try again.'))
+    } catch (error) {
+      setAuthError(error instanceof ApiError && error.message
+        ? error.message
+        : t('تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.','We could not complete this action. Please review your details and try again.'))
     } finally {
       setAuthLoading(false)
     }
