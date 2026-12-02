@@ -27,7 +27,6 @@ export function templatePathForId(id: string): string {
 export function resolveTemplateId(pathname: string): string | null {
   const match = pathname.match(/^\/templates\/([^/]+)\/?$/)
   if (!match) return null
-
   try {
     return decodeURIComponent(match[1])
   } catch {
@@ -37,7 +36,7 @@ export function resolveTemplateId(pathname: string): string | null {
 
 export function resolvePage(pathname: string): PageRoute {
   const path = pathname.replace(/\/+$/, '') || '/'
-  return '/templates/' + encodeURIComponent(id)
+  if (resolveTemplateId(path)) return 'templates'
   return routeEntries.find(([, route]) => route === path)?.[0] ?? 'home'
 }
 
