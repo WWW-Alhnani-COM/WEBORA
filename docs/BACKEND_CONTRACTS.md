@@ -37,7 +37,7 @@ This document is the implementation hand-off for the future backend. All paths b
 | GET | `/api/v1/catalog/products` | Search/filter published templates |
 | GET | `/api/v1/catalog/products/:slug` | Product details |
 | GET | `/api/v1/services` | Service catalog |
-| POST | `/api/v1/service-requests` | Submit a quote request |
+| POST | `/api/v1/service-requests` | Submit a quote request |\n| POST | `/api/v1/contact-messages` | Submit a public contact message |
 
 Quote request payload: `{ name, email, serviceId, budget?, details }`.
 
