@@ -11,6 +11,7 @@ import { CartPage } from './pages/CartPage'
 import { CheckoutPage } from './pages/CheckoutPage'
 import { AccountPage } from './pages/AccountPage'
 import { ContentPage } from './pages/ContentPage'
+import { AdminApp } from './admin/AdminApp'
 
 type Language = 'ar' | 'en'
 type Page = PageRoute
@@ -109,6 +110,8 @@ function App() {
     <a href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a>
     <span>© {new Date().getFullYear()} WEBORA</span>
   </footer>
+
+  if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminApp />
 
   return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
