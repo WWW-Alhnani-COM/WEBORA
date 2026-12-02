@@ -6,12 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Webora.Api;
 
 var builder = WebApplication.CreateBuilder(args);
-var connection = builder.Configuration.GetConnectionString("Default")
-    ?? builder.Configuration["DATABASE_URL"];
+var connection = builder.Configuration.GetConnectionString("Default") ?? builder.Configuration["DATABASE_URL"];
 if (string.IsNullOrWhiteSpace(connection))
     throw new InvalidOperationException("DATABASE_URL or ConnectionStrings__Default must be configured.");
-if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
-    connection.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || connection.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
 {
     var uri = new Uri(connection);
     var userInfo = uri.UserInfo.Split(':', 2);
@@ -29,9 +27,7 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
     o.Lockout.MaxFailedAccessAttempts = 5;
     o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     o.User.RequireUniqueEmail = true;
-})
-.AddEntityFrameworkStores<AppDbContext>()
-.AddDefaultTokenProviders();
+}).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
 
 builder.Services.ConfigureApplicationCookie(o =>
 {
@@ -42,26 +38,22 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.Path = "/";
     o.SlidingExpiration = true;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
-    o.LoginPath = "/api/v1/admin/auth/login";
     o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 
-var origins = (builder.Configuration["CORS_ORIGINS"] ?? "")
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+var origins = (builder.Configuration["CORS_ORIGINS"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 builder.Services.AddCors(o => o.AddPolicy("storefront", p =>
 {
     if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
-builder.Services.AddAuthorization();
-builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("super_admin", "catalog_manager", "sales_manager", "support_agent", "content_editor")));
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
-    if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) ||
-        HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))
+    if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))
     {
         var origin = context.Request.Headers.Origin.ToString();
         if (!string.IsNullOrEmpty(origin) && origins.Length > 0 && !origins.Contains(origin, StringComparer.OrdinalIgnoreCase))
@@ -104,26 +96,28 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-var admin = app.MapGroup("/api/v1/admin").RequireAuthorization();
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
     var user = await users.FindByEmailAsync(input.Email);
-    if (user is null) return Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
+    if (user is null) return (IResult)Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
+    var roles = await users.GetRolesAsync(user);
+    if (!roles.Any(RolePermissions.IsAdminRole)) return Results.Json(new ApiError("FORBIDDEN", "هذا الحساب لا يملك صلاحية الإدارة."), statusCode: 403);
     var result = await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true);
     if (!result.Succeeded) return Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة أو الحساب مقفل مؤقتاً."), statusCode: 401);
     return Results.Ok(new { data = await AdminDto.Create(user, users) });
 }).AllowAnonymous();
 
-app.MapGet("/api/v1/admin/auth/me", async (ClaimsPrincipal principal, UserManager<IdentityUser> users) =>
+var admin = app.MapGroup("/api/v1/admin").RequireAuthorization("AdminOnly");
+admin.MapGet("/auth/me", async (ClaimsPrincipal principal, UserManager<IdentityUser> users) =>
 {
     var user = await users.GetUserAsync(principal);
-    return user is null ? Results.Unauthorized() : Results.Ok(new { data = await AdminDto.Create(user, users) });
-}).RequireAuthorization();
-app.MapPost("/api/v1/admin/auth/logout", async (SignInManager<IdentityUser> signIn) =>
+    return user is null ? (IResult)Results.Unauthorized() : Results.Ok(new { data = await AdminDto.Create(user, users) });
+});
+admin.MapPost("/auth/logout", async (SignInManager<IdentityUser> signIn) =>
 {
     await signIn.SignOutAsync();
     return Results.NoContent();
-}).RequireAuthorization();
+});
 
 var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
 {
@@ -132,8 +126,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["subscriptions"] = ["sales.read"], ["invoices"] = ["sales.read"], ["support-tickets"] = ["support.read"],
     ["content/pages"] = ["content.read"], ["content/articles"] = ["content.read"], ["promotions"] = ["catalog.read"],
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
-    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["roles"] = ["security.read"],
-    ["reports"] = ["reports.read"], ["audit-logs"] = ["audit.read"]
+    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"]
 };
 var writable = new HashSet<string>(["products", "categories", "services", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
@@ -145,45 +138,44 @@ foreach (var resource in resources.Keys)
         var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
         var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
         var search = request.Query["search"].ToString();
-        var query = db.Records.AsNoTracking().Where(x => x.Resource == route);
+        var query = db.Records.AsNoTracking().Where(x => x.Resource == route && !x.Archived);
         var all = await query.OrderByDescending(x => x.CreatedAt).ToListAsync();
-        if (!string.IsNullOrWhiteSpace(search))
-            all = all.Where(x => x.Payload.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
-        return Results.Ok(new { data = all.Skip((page - 1) * size).Take(size).Select(x => ToRecord(x)).ToArray(), meta = new { page, pageSize = size, total = all.Count } });
-    }).RequireAuthorization();
+        if (!string.IsNullOrWhiteSpace(search)) all = all.Where(x => x.Payload.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+        return Results.Ok(new { data = all.Skip((page - 1) * size).Take(size).Select(ToRecord).ToArray(), meta = new { page, pageSize = size, total = all.Count } });
+    });
 
     if (writable.Contains(route))
     {
         admin.MapPost("/" + route, async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
         {
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
-            var record = new ResourceRecord { Resource = route, Payload = payload.GetRawText(), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            var record = new ResourceRecord { Resource = route, Payload = payload.GetRawText() };
             db.Records.Add(record);
             db.AuditLogs.Add(Audit(actor, "create", route, record.Id.ToString()));
             await db.SaveChangesAsync();
             return Results.Created($"/api/v1/admin/{route}/{record.Id}", new { data = ToRecord(record) });
-        }).RequireAuthorization();
+        });
 
         admin.MapPatch("/" + route + "/{id:guid}", async (Guid id, JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
         {
-            var record = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == route);
+            var record = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == route && !x.Archived);
             if (record is null) return Results.NotFound(new ApiError("NOT_FOUND", "السجل غير موجود."));
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
             record.Payload = payload.GetRawText(); record.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditLogs.Add(Audit(actor, "update", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.Ok(new { data = ToRecord(record) });
-        }).RequireAuthorization();
+        });
 
         admin.MapDelete("/" + route + "/{id:guid}", async (Guid id, ClaimsPrincipal actor, AppDbContext db) =>
         {
-            var record = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == route);
+            var record = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == route && !x.Archived);
             if (record is null) return Results.NotFound(new ApiError("NOT_FOUND", "السجل غير موجود."));
             record.Archived = true; record.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditLogs.Add(Audit(actor, "archive", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.NoContent();
-        }).RequireAuthorization();
+        });
     }
 }
 
@@ -192,26 +184,42 @@ admin.MapGet("/overview", async (AppDbContext db) =>
     var counts = await db.Records.Where(x => !x.Archived).GroupBy(x => x.Resource)
         .Select(g => new { resource = g.Key, total = g.Count() }).ToListAsync();
     return Results.Ok(new { data = counts });
-}).RequireAuthorization();
-
+});
+admin.MapGet("/roles", async (RoleManager<IdentityRole> roles) =>
+    Results.Ok(new { data = await roles.Roles.OrderBy(x => x.Name).Select(x => new { id = x.Id, name = x.Name }).ToListAsync(), meta = new { page = 1, pageSize = 100, total = await roles.Roles.CountAsync() } }));
+admin.MapGet("/audit-logs", async (HttpRequest request, AppDbContext db) =>
+{
+    var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
+    var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
+    var query = db.AuditLogs.AsNoTracking().OrderByDescending(x => x.CreatedAt);
+    var total = await query.CountAsync();
+    var data = await query.Skip((page - 1) * size).Take(size).Select(x => new { id = x.Id, actorId = x.ActorId, action = x.Action, resource = x.Resource, resourceId = x.ResourceId, createdAt = x.CreatedAt }).ToListAsync();
+    return Results.Ok(new { data, meta = new { page, pageSize = size, total } });
+});
 admin.MapGet("/settings/store", async (AppDbContext db) =>
 {
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     return Results.Ok(new { data = item is null ? (object)new { } : JsonSerializer.Deserialize<JsonElement>(item.Payload) });
-}).RequireAuthorization();
+});
 admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
 {
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
-    if (item is null) { item = new ResourceRecord { Resource = "settings/store", CreatedAt = DateTimeOffset.UtcNow }; db.Records.Add(item); }
+    if (item is null) { item = new ResourceRecord { Resource = "settings/store" }; db.Records.Add(item); }
     item.Payload = payload.GetRawText(); item.UpdatedAt = DateTimeOffset.UtcNow;
     db.AuditLogs.Add(Audit(actor, "update", "settings/store", item.Id.ToString()));
     await db.SaveChangesAsync();
     return Results.Ok(new { data = JsonSerializer.Deserialize<JsonElement>(item.Payload) });
-}).RequireAuthorization();
+});
 
 app.Run();
 
-static object ToRecord(ResourceRecord r) => new { id = r.Id, resource = r.Resource, archived = r.Archived, createdAt = r.CreatedAt, updatedAt = r.UpdatedAt, fields = JsonSerializer.Deserialize<JsonElement>(r.Payload) };
+static object ToRecord(ResourceRecord record)
+{
+    var fields = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(record.Payload) ?? new();
+    var result = new Dictionary<string, object?> { ["id"] = record.Id, ["createdAt"] = record.CreatedAt, ["updatedAt"] = record.UpdatedAt };
+    foreach (var field in fields) result[field.Key] = field.Value;
+    return result;
+}
 static AuditLog Audit(ClaimsPrincipal actor, string action, string resource, string id) => new()
 {
     ActorId = actor.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
