@@ -36,6 +36,7 @@ export const apiPaths = {
   customer: {
     profile: '/api/v1/customer/profile',
     orders: '/api/v1/customer/orders',
+    order: (id: string) => '/api/v1/customer/orders/' + encodeURIComponent(id),
     downloads: '/api/v1/customer/downloads',
     invoices: '/api/v1/customer/invoices',
     supportTickets: '/api/v1/customer/support-tickets',
