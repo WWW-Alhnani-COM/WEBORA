@@ -79,7 +79,7 @@
 .mobile-menu-backdrop{position:fixed;inset:0;z-index:39;background:#1119;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 .mobile-menu-backdrop.is-visible{opacity:1;visibility:visible}
 .mobile-navigation{position:fixed;z-index:40;top:0;bottom:0;inset-inline-end:0;width:min(390px,88vw);padding:24px 22px;background:#fff;box-shadow:0 20px 70px #0002;display:flex;flex-direction:column;transform:translateX(110%);transition:transform .3s cubic-bezier(.2,.75,.2,1);visibility:hidden;overflow-y:auto}
-[dir="rtl"] .mobile-navigation{transform:translateX(-110%)}
+[dir="rtl"] .mobile-navigation{transform:translateX(110%)}
 .mobile-navigation.is-open{transform:translateX(0);visibility:visible}
 .mobile-navigation-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:25px;border-bottom:1px solid var(--line);margin-bottom:14px;font:600 10px Inter,sans-serif;letter-spacing:1.5px;color:#8a8d86}
 .mobile-navigation-head button{border:0;background:#f5f6f2;width:34px;height:34px;border-radius:50%;font-size:22px;cursor:pointer}
