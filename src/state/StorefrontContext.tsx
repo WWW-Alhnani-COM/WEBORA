@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode, type Dispatch, type SetStateAction, type FormEvent } from 'react'
+import { createContext, useContext, type ReactNode, type Dispatch, type SetStateAction } from 'react'
 import { hostingPlans, services } from '../data/catalog'
 import type { CartLine, Template } from '../types/storefront'
 import type { PageRoute } from '../config/routes'
@@ -25,9 +25,6 @@ export interface StorefrontState {
   money: (amount: number) => string
   addToCart: (line: CartLine) => void
   visibleTemplates: Template[]
-  quoteSent: boolean
-  setQuoteSent: Dispatch<SetStateAction<boolean>>
-  submitQuote: (event: FormEvent<HTMLFormElement>) => void
   billingCycle: 'monthly' | 'annual'
   setBillingCycle: Dispatch<SetStateAction<'monthly' | 'annual'>>
   hostingPlans: HostingPlan[]
@@ -39,16 +36,8 @@ export interface StorefrontState {
   cart: CartLine[]
   changeQty: (id: string, delta: number) => void
   subtotal: number
-  discount: number
-  couponCode: string
-  setCouponCode: Dispatch<SetStateAction<string>>
-  setCouponApplied: Dispatch<SetStateAction<boolean>>
-  couponApplied: boolean
   total: number
   setCart: Dispatch<SetStateAction<CartLine[]>>
-  orderPlaced: boolean
-  submitCheckout: (event: FormEvent<HTMLFormElement>) => void
-  setOrderPlaced: Dispatch<SetStateAction<boolean>>
   signedIn: boolean
   setSignedIn: Dispatch<SetStateAction<boolean>>
   accountEmail: string

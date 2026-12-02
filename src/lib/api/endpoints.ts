@@ -17,6 +17,7 @@ export const apiPaths = {
     products: '/api/v1/catalog/products',
     product: (slug: string) => '/api/v1/catalog/products/' + encodeURIComponent(slug),
   },
+  contactMessages: '/api/v1/contact-messages',
   services: {
     list: '/api/v1/services',
     quoteRequests: '/api/v1/service-requests',
@@ -28,6 +29,10 @@ export const apiPaths = {
   },
   cart: '/api/v1/cart',
   checkout: '/api/v1/checkout',
+  payments: {
+    createCheckoutSession: '/api/v1/payments/checkout-sessions',
+    status: (paymentId: string) => '/api/v1/payments/' + encodeURIComponent(paymentId),
+  },
   customer: {
     profile: '/api/v1/customer/profile',
     orders: '/api/v1/customer/orders',

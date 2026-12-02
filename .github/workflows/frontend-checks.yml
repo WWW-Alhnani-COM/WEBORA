@@ -5,7 +5,7 @@ on:
       - feat/webora-foundation
   push:
     branches:
-      - feat/webora-frontend-architecture
+      - 'feat/webora-*'
 jobs:
   build:
     runs-on: ubuntu-latest
