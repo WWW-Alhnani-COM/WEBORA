@@ -27,7 +27,7 @@ Login request: `{ "email": "admin@example.com", "password": "..." }`. Return an 
 |---|---|---|
 | GET | `/api/v1/admin/overview` | Optional aggregate dashboard response |
 
-The current frontend reads total counts from list endpoints using `?limit=1` and `meta.total`. Implement `overview` for a single efficient dashboard request if desired.
+The current frontend reads total counts from list endpoints using `page=1&pageSize=1` and `meta.total`. Implement `overview` for a single efficient dashboard request if desired.
 
 ## Resource endpoints
 
@@ -46,6 +46,16 @@ All list routes accept `page`, `pageSize`, and `search`.
 | Support tickets | `/api/v1/admin/support-tickets` | — | — | — |
 | CMS pages | `/api/v1/admin/content/pages` | POST same path | PATCH `/:id` | DELETE `/:id` |
 | Articles | `/api/v1/admin/content/articles` | POST same path | PATCH `/:id` | DELETE `/:id` |
+| Promotions / coupons | `/api/v1/admin/promotions` | POST same path | PATCH `/:id` | DELETE `/:id` |
+| Hosting plans | `/api/v1/admin/hosting/plans` | POST same path | PATCH `/:id` | DELETE `/:id` |
+| Payments | `/api/v1/admin/payments` | — | dedicated state actions only | — |
+| Domains | `/api/v1/admin/domains` | — | dedicated registrar actions only | — |
+| Banners | `/api/v1/admin/content/banners` | POST same path | PATCH `/:id` | DELETE `/:id` |
+| Navigation links | `/api/v1/admin/content/navigation` | POST same path | PATCH `/:id` | DELETE `/:id` |
+| Store identity/settings | `/api/v1/admin/settings/store` | GET/PUT | PUT same path | — |
+| Roles and permissions | `/api/v1/admin/roles` | — | dedicated permission workflow | — |
+| Reports | `/api/v1/admin/reports` | — | — | — |
+| Audit log | `/api/v1/admin/audit-logs` | — | — | — |
 
 ### Writable fields
 - Product: `name`, `slug`, `description`, `price`, `categoryId`, `status`, `featured`.
@@ -53,6 +63,11 @@ All list routes accept `page`, `pageSize`, and `search`.
 - Service: `name`, `slug`, `description`, `startingPrice`, `status`.
 - CMS page: `title`, `slug`, `content`, `status`.
 - Article: `title`, `slug`, `excerpt`, `content`, `status`.
+- Promotion: `code`, `discountType`, `discountValue`, `startsAt`, `endsAt`, `status`.
+- Hosting plan: `name`, `slug`, `monthlyPrice`, `annualPrice`, `features`, `status`.
+- Banner: `title`, `imageUrl`, `targetUrl`, `position`, `status`.
+- Navigation link: `label`, `href`, `position`, `status`.
+- Store settings: `storeName`, `tagline`, `supportEmail`, `whatsapp`, `currency`, `locale`.
 
 Responses should include stable `id` values and readable `name` or `title` fields. Validate slug uniqueness server-side.
 
@@ -71,4 +86,4 @@ Responses should include stable `id` values and readable `name` or `title` field
 - If `VITE_API_BASE_URL` is absent, show setup guidance instead of mock data.
 - If no admin session exists, show the sign-in form.
 - Lists show backend records only; empty and failed responses are distinct.
-- The current UI supports list/search/pagination and basic CRUD for products, categories, services, CMS pages, and articles. Financial and workflow state transitions need dedicated backend actions rather than generic CRUD.
+- The current UI supports list/search/pagination and basic CRUD for products, categories, services, hosting plans, promotions, CMS pages, articles, banners, navigation links, and store identity. Orders, payment, domain, subscription, customer, support, role, report, and audit views are read-only until dedicated workflow actions are specified. Financial and workflow state transitions need dedicated backend actions rather than generic CRUD.

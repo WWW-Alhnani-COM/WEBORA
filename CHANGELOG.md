@@ -161,8 +161,8 @@
 
 - Added a dedicated responsive administration workspace at `/admin`, separated from the public storefront.
 - Added administrator sign-in, session restoration, and sign-out using server-managed cookies.
-- Added dashboard metrics and management screens for orders, products, categories, services, quote requests, customers, subscriptions, invoices, support tickets, CMS pages, and articles.
-- Added API-backed search, pagination, and create/edit/delete interactions for products, categories, services, pages, and articles, with loading, empty, success, and error states.
+- Added dashboard metrics and management screens for orders, products, categories, services, hosting plans, coupons/promotions, payments, domains, quote requests, customers, subscriptions, invoices, support tickets, CMS pages, articles, banners, navigation, reports, roles, audit logs, and store identity.
+- Added API-backed search, pagination, and create/edit/delete interactions for products, categories, services, hosting plans, promotions, pages, articles, banners, navigation links, and store identity, with loading, empty, success, and error states.
 - Added admin endpoint constants and a backend hand-off contract covering authentication, authorization, resource APIs, validation, and audit requirements.
 - The interface never fabricates business records or dashboard metrics; it displays server responses only.
 
