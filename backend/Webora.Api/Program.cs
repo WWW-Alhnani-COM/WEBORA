@@ -286,5 +286,6 @@ static AuditLog Audit(ClaimsPrincipal actor, string action, string resource, str
     Action = action, Resource = resource, ResourceId = id, CreatedAt = DateTimeOffset.UtcNow
 };
 
-record LoginRequest(string Email, string Password);\nrecord AdminPasswordRecovery(string Email, string NewPassword);
+record LoginRequest(string Email, string Password);
+record AdminPasswordRecovery(string Email, string NewPassword);
 record ApiError(string Code, string Message);
