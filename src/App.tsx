@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
 import { categories, hostingPlans, services, templates, type CartLine, type Template } from './data/catalog'
@@ -21,17 +21,13 @@ function App() {
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(() => { const id = resolveTemplateId(window.location.pathname); return templates.find(item => item.id === id) ?? null })
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
   const [notice, setNotice] = useState('')
-  const [quoteSent, setQuoteSent] = useState(false)
   const [accountEmail, setAccountEmail] = useState('')
   const [signedIn, setSignedIn] = useState(false)
-  const [orderPlaced, setOrderPlaced] = useState(false)
   const [search, setSearch] = useState('')
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [domainName, setDomainName] = useState('')
   const [domainMessage, setDomainMessage] = useState('')
-  const [couponCode, setCouponCode] = useState('')
-  const [couponApplied, setCouponApplied] = useState(false)
   const [accountTab, setAccountTab] = useState<'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
@@ -50,8 +46,7 @@ function App() {
   const t = (arabic: string, english: string) => ar ? arabic : english
   const count = cart.reduce((sum, item) => sum + item.qty, 0)
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0)
-  const discount = couponApplied ? Math.round(subtotal * 0.1) : 0
-  const total = Math.max(0, subtotal - discount)
+  const total = subtotal
   const checkDomain = () => {
     const candidate = domainName.trim().toLowerCase()
     if (!/^(?!-)[a-z0-9-]{2,63}(?<!-)\.(com|net|org|sa|store|site|co)$/.test(candidate)) {
@@ -68,8 +63,6 @@ function App() {
     setNotice(t('تمت إضافة المنتج إلى السلة.', 'Item added to cart.'))
   }
   const changeQty = (id: string, delta: number) => setCart(current => current.map(item => item.id === id ? { ...item, qty: item.qty + delta } : item).filter(item => item.qty > 0))
-  const submitQuote = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setQuoteSent(true) }
-  const submitCheckout = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setOrderPlaced(true); setNotice(t('تم إنشاء طلب تجريبي. لم يتم تحصيل أي مبلغ.', 'A demo order was created. No payment was collected.')) }
   const header = (
     <>
       <div className="announcement"><span className="announcement-dot" />{t('حلول رقمية تصنع حضورك القادم', 'Digital solutions for what comes next')}</div>
@@ -117,7 +110,7 @@ function App() {
     <span>© {new Date().getFullYear()} WEBORA</span>
   </footer>
 
-  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, quoteSent, setQuoteSent, submitQuote, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, discount, couponCode, setCouponCode, setCouponApplied, couponApplied, total, setCart, orderPlaced, submitCheckout, setOrderPlaced, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
+  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
     {header}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
