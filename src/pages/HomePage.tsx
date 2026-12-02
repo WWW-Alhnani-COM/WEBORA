@@ -27,7 +27,7 @@ type BannerRecord = {
   imageAlt?: string
   imageAltEn?: string
   position?: number
-  placement?: 'top' | 'hero' | 'inline'
+  placement?: 'top' | 'hero' | 'inline' | 'inline-after-catalog' | 'inline-before-categories' | 'inline-before-hosting'
   desktopAspectRatio?: string
   mobileAspectRatio?: string
   desktopHeight?: number
@@ -158,7 +158,9 @@ export function HomePage() {
 
   const topBanners = slides.filter(slide => slide.placement === 'top')
   const heroBanners = slides.filter(slide => !slide.placement || slide.placement === 'hero')
-  const inlineBanners = slides.filter(slide => slide.placement === 'inline')
+  const inlineAfterCatalog = slides.filter(slide => !slide.placement || slide.placement === 'inline' || slide.placement === 'inline-after-catalog')
+  const inlineBeforeCategories = slides.filter(slide => slide.placement === 'inline-before-categories')
+  const inlineBeforeHosting = slides.filter(slide => slide.placement === 'inline-before-hosting')
   const fallbackNote = t('تصميم متقن. تجربة أبسط. نتائج أوضح.','Thoughtful design. Simpler experiences. Clearer results.')
 
   return (
@@ -166,9 +168,11 @@ export function HomePage() {
       {topBanners.length > 0 && <WeboraHeroBanner slides={topBanners} ar={ar} note={fallbackNote} onNavigate={navigate} placement='top' />}
       {heroBanners.length > 0 && <WeboraHeroBanner slides={heroBanners} ar={ar} note={fallbackNote} onNavigate={navigate} placement='hero' />}
       <section className="section-wrap home-catalog"><div className="section-heading"><div><div className="eyebrow"><span />{t('قوالب مختارة','CURATED TEMPLATES')}</div><h2>{t('ابدأ مشروعك من أساس جاهز','A head start for your next project')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('عرض جميع القوالب','Browse all templates')} ↗</button></div><div className="product-grid">{templates.slice(0,3).map(item => <TemplateCard key={item.id} item={item} />)}</div></section>
-      {inlineBanners.length > 0 && <WeboraHeroBanner slides={inlineBanners} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
+      {inlineAfterCatalog.length > 0 && <WeboraHeroBanner slides={inlineAfterCatalog} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
       <section className="section-wrap home-services"><div className="section-heading"><div><div className="eyebrow"><span />{t('خدماتنا','OUR SERVICES')}</div><h2>{t('من الفكرة إلى الإطلاق','From idea to launch')}</h2></div><button className="text-link" onClick={() => navigate('services')}>{t('كل الخدمات','All services')} ↗</button></div><div className="service-grid">{services.slice(0,3).map(service => <article className="service-card" key={service.id}><span className="service-number">0{services.indexOf(service)+1}</span><h3>{ar ? service.title : service.en}</h3><p>{ar ? service.desc : service.enDesc}</p><button onClick={() => navigate('services')}>{t('اطلب الخدمة','Request service')} ↗</button></article>)}</div></section>
+      {inlineBeforeCategories.length > 0 && <WeboraHeroBanner slides={inlineBeforeCategories} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
       <section className="section-wrap category-discovery"><div className="section-heading"><div><div className="eyebrow"><span />{t('تصفح حسب المجال','BROWSE BY INDUSTRY')}</div><h2>{t('قوالب لمجالات متنوعة','Templates for different industries')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('كل التصنيفات','All categories')} ↗</button></div><div className="category-discovery-grid">{categories.filter(item => item !== 'الكل').slice(0,6).map((item,index) => <button key={item} onClick={() => { setCategory(item); navigate('templates') }}><span>0{index+1}</span><strong>{ar ? item : templates.find(template => template.category === item)?.categoryEn}</strong><i>↗</i></button>)}</div></section>
+      {inlineBeforeHosting.length > 0 && <WeboraHeroBanner slides={inlineBeforeHosting} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
       <section className="home-hosting"><div><div className="eyebrow"><span />{t('استضافة تناسب نموك','HOSTING THAT SCALES')}</div><h2>{t('بنية موثوقة لحضورك الرقمي.','Reliable infrastructure for your online presence.')}</h2><p>{t('اختر باقة استضافة واضحة، وابدأ بتجهيز موقعك.','Choose a straightforward hosting plan and get your website ready.')}</p><button className="button button-white" onClick={() => navigate('hosting')}>{t('استكشف الباقات','Explore plans')} ↗</button></div><div className="hosting-orbit">W.</div></section>
     </>
   )
