@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { PageRoute } from '../config/routes'
 
 export type WeboraHeroSlide = {
+  id?: string
   eyebrow: string
   title: string
   accent: string
@@ -11,6 +12,9 @@ export type WeboraHeroSlide = {
   secondary: string
   target: PageRoute
   secondaryTarget: PageRoute
+  imageUrl?: string
+  imageAlt?: string
+  note?: string
 }
 
 type WeboraHeroBannerProps = {
@@ -114,13 +118,24 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate }: WeboraHeroBan
 
               <div className="mt-12 flex items-center gap-3 text-[10px] text-[#a7b19c] sm:mt-14">
                 <span className="h-px w-9 bg-[#c8f169]/60" />
-                {note}
+                {slide.note || note}
               </div>
             </motion.div>
           </AnimatePresence>
         </div>
 
-        <div className="relative mx-auto mt-8 flex h-[320px] w-full max-w-[500px] items-center justify-center sm:h-[390px] lg:mt-0 lg:h-[450px]">
+        <div className="relative mx-auto mt-8 flex h-[320px] w-full max-w-[500px] items-center justify-center overflow-hidden rounded-[30px] sm:h-[390px] lg:mt-0 lg:h-[450px]">
+          {slide.imageUrl && (
+            <>
+              <img
+                src={slide.imageUrl}
+                alt={slide.imageAlt ?? ''}
+                aria-hidden={!slide.imageAlt}
+                className="absolute inset-0 h-full w-full object-cover opacity-45"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#171d17]/90 via-[#171d17]/35 to-[#171d17]/45" aria-hidden="true" />
+            </>
+          )}
           <motion.div
             aria-hidden="true"
             className="absolute size-[250px] rounded-full border border-[#c8f169]/20 sm:size-[330px]"
@@ -165,7 +180,7 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate }: WeboraHeroBan
           <div role="tablist" aria-label={ar ? 'اختر شريحة البنر' : 'Choose banner slide'} className="flex items-center gap-2">
             {slides.map((item, index) => (
               <button
-                key={item.eyebrow}
+                key={item.id ?? item.eyebrow}
                 type="button"
                 role="tab"
                 aria-selected={activeSlide === index}
