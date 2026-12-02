@@ -78,6 +78,7 @@ const pageTitles: Record<string, [string, string]> = {
   terms: ['الشروط والأحكام', 'Terms & conditions'],
   licenses: ['التراخيص وحقوق الاستخدام', 'Licences & usage rights'],
   refunds: ['سياسة الاسترداد', 'Refund policy'],
+  notFound: ['الصفحة غير موجودة', 'Page not found'],
 }
 
 const faqs: Array<[string, string, string, string]> = [
@@ -118,8 +119,10 @@ export function ContentPage() {
       <div className="page-heading">
         <div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
         <h1>{t(title[0], title[1])}</h1>
-        <p>{page === 'about' ? t('نبني تجارب رقمية عملية تساعد الأفراد والمنشآت على تقديم أعمالهم وخدماتهم بثقة.','We build practical digital experiences that help people and businesses present their work and services with confidence.') : page === 'contact' ? t('يسعدنا استقبال استفساراتك ومناقشة مشروعك والإجابة عن أسئلتك.','Contact us with questions, project ideas, or requests for assistance.') : page === 'faq' ? t('إجابات واضحة حول القوالب والخدمات والطلبات والاستضافة.','Clear answers about templates, services, orders, and hosting.') : page === 'blog' ? t('مقالات وإرشادات حول بناء الحضور الرقمي وتطوير الأعمال.','Articles and practical guidance on digital presence and business development.') : t('يرجى قراءة التفاصيل التالية قبل استخدام خدمات ويبورا أو طلب منتجاتها.','Please review the following information before using WEBORA services or ordering products.')}</p>
+        <p>{page === 'notFound' ? t('عذراً، لم نتمكن من العثور على الصفحة التي تبحث عنها. قد يكون الرابط غير صحيح أو أن الصفحة نُقلت.','Sorry, we could not find the page you requested. The link may be incorrect or the page may have moved.') : page === 'about' ? t('نبني تجارب رقمية عملية تساعد الأفراد والمنشآت على تقديم أعمالهم وخدماتهم بثقة.','We build practical digital experiences that help people and businesses present their work and services with confidence.') : page === 'contact' ? t('يسعدنا استقبال استفساراتك ومناقشة مشروعك والإجابة عن أسئلتك.','Contact us with questions, project ideas, or requests for assistance.') : page === 'faq' ? t('إجابات واضحة حول القوالب والخدمات والطلبات والاستضافة.','Clear answers about templates, services, orders, and hosting.') : page === 'blog' ? t('مقالات وإرشادات حول بناء الحضور الرقمي وتطوير الأعمال.','Articles and practical guidance on digital presence and business development.') : t('يرجى قراءة التفاصيل التالية قبل استخدام خدمات ويبورا أو طلب منتجاتها.','Please review the following information before using WEBORA services or ordering products.')}</p>
       </div>
+
+      {page === 'notFound' && <div className="empty-state content-empty-state"><span className="account-empty-icon">404</span><h2>{t('هذه الصفحة غير متاحة','This page is unavailable')}</h2><p>{t('يمكنك العودة إلى الصفحة الرئيسية أو استكشاف القوالب والخدمات.','Return to the homepage or explore templates and services.')}</p><div className="not-found-actions"><button className="button button-dark" onClick={() => navigate('home')}>{t('العودة للرئيسية','Back to home')}</button><button className="button button-light" onClick={() => navigate('templates')}>{t('تصفح القوالب','Browse templates')}</button></div></div>}
 
       {page === 'about' && <div className="content-stack">
         <article className="static-content-panel"><span className="product-category">WEBORA / OUR PURPOSE</span><h2>{t('من الفكرة إلى تجربة رقمية متكاملة','From an idea to a complete digital experience')}</h2><p>{t('تجمع ويبورا بين القوالب الرقمية الجاهزة وخدمات التطوير المخصصة والاستضافة في مكان واحد. نركز على وضوح التجربة وسهولة الاستخدام وبناء حلول قابلة للتوسع وفق احتياج المشروع.','WEBORA brings ready-made digital templates, custom development, and hosting together. We focus on clear experiences, usability, and solutions that can grow with each project.')}</p></article>
