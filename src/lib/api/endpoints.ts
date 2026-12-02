@@ -17,6 +17,7 @@ export const apiPaths = {
     products: '/api/v1/catalog/products',
     product: (slug: string) => '/api/v1/catalog/products/' + encodeURIComponent(slug),
   },
+  contactMessages: '/api/v1/contact-messages',
   services: {
     list: '/api/v1/services',
     quoteRequests: '/api/v1/service-requests',
