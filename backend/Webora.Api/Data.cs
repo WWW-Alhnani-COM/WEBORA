@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -63,11 +64,17 @@ public static class RolePermissions
     private static readonly Dictionary<string, string[]> Map = new(StringComparer.OrdinalIgnoreCase)
     {
         ["super_admin"] = ["*"],
-        ["catalog_manager"] = ["catalog.read", "content.read"],
+        ["catalog_manager"] = ["catalog.read", "catalog.write"],
         ["sales_manager"] = ["orders.read", "sales.read", "customers.read"],
-        ["support_agent"] = ["support.read", "customers.read"],
-        ["content_editor"] = ["content.read", "catalog.read"]
+        ["support_agent"] = ["support.read", "support.write", "customers.read"],
+        ["content_editor"] = ["content.read", "content.write"]
     };
     public static bool IsAdminRole(string role) => Map.ContainsKey(role);
     public static string[] For(string role) => Map.TryGetValue(role, out var permissions) ? permissions : [];
+
+    public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
+        principal.Claims
+            .Where(claim => claim.Type == ClaimTypes.Role || claim.Type == "role")
+            .SelectMany(claim => For(claim.Value))
+            .Any(granted => granted == "*" || string.Equals(granted, permission, StringComparison.OrdinalIgnoreCase));
 }
