@@ -49,14 +49,16 @@ builder.Services.AddCors(o => o.AddPolicy("storefront", p =>
 {
     if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
+var configuredAdminEmail = RolePermissions.SoleAdminEmail;
 builder.Services.AddAuthorization(o =>
 {
-    o.AddPolicy("AdminOnly", p => p.RequireRole("super_admin", "catalog_manager", "sales_manager", "support_agent", "content_editor"));
+    o.AddPolicy("AdminOnly", p => p.RequireAuthenticatedUser()
+        .RequireAssertion(context => RolePermissions.IsSoleAdmin(context.User)));
     foreach (var permission in new[]
     {
         "catalog.read", "catalog.write", "orders.read", "sales.read", "customers.read",
         "support.read", "support.write", "content.read", "content.write", "reports.read",
-        "roles.manage", "audit.read", "settings.read", "settings.write"
+        "audit.read", "settings.read", "settings.write"
     })
     {
         o.AddPolicy("Permission:" + permission, p => p.RequireAuthenticatedUser()
@@ -109,31 +111,60 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.EnsureCreatedAsync();
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-    foreach (var role in new[] { "super_admin", "catalog_manager", "sales_manager", "support_agent", "content_editor" })
-        if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole(role));
+    if (!await roles.RoleExistsAsync(RolePermissions.SoleAdminRole))
+        await roles.CreateAsync(new IdentityRole(RolePermissions.SoleAdminRole));
 
-    var email = builder.Configuration["BOOTSTRAP_ADMIN_EMAIL"];
-    var password = builder.Configuration["BOOTSTRAP_ADMIN_PASSWORD"];
-    if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password))
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+    var bootstrapPassword = builder.Configuration["BOOTSTRAP_ADMIN_PASSWORD"];
+    if (!string.IsNullOrWhiteSpace(configuredAdminEmail))
     {
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-        var user = await users.FindByEmailAsync(email);
-        if (user is null)
+        var adminUser = await users.FindByEmailAsync(configuredAdminEmail);
+        if (adminUser is null && !string.IsNullOrWhiteSpace(bootstrapPassword))
         {
-            user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
-            var created = await users.CreateAsync(user, password);
-            if (created.Succeeded) await users.AddToRoleAsync(user, "super_admin");
-            else app.Logger.LogError("Bootstrap administrator creation failed: {Errors}", string.Join("; ", created.Errors.Select(e => e.Code)));
+            adminUser = new IdentityUser { UserName = configuredAdminEmail, Email = configuredAdminEmail, EmailConfirmed = true };
+            var created = await users.CreateAsync(adminUser, bootstrapPassword);
+            if (!created.Succeeded)
+            {
+                app.Logger.LogError("Bootstrap administrator creation failed: {Errors}", string.Join("; ", created.Errors.Select(e => e.Code)));
+                adminUser = null;
+            }
         }
+
+        if (adminUser is not null && !await users.IsInRoleAsync(adminUser, RolePermissions.SoleAdminRole))
+        {
+            var assigned = await users.AddToRoleAsync(adminUser, RolePermissions.SoleAdminRole);
+            if (!assigned.Succeeded)
+                app.Logger.LogError("Could not assign the sole administrator role: {Errors}", string.Join("; ", assigned.Errors.Select(e => e.Code)));
+        }
+
+        // Remove all legacy specialist roles and revoke super-admin access from every other account.
+        foreach (var legacyRole in await roles.Roles.Where(r => r.Name != RolePermissions.SoleAdminRole).ToListAsync())
+        {
+            foreach (var member in await users.GetUsersInRoleAsync(legacyRole.Name!))
+                await users.RemoveFromRoleAsync(member, legacyRole.Name!);
+            await roles.DeleteAsync(legacyRole);
+        }
+
+        foreach (var otherAdmin in await users.GetUsersInRoleAsync(RolePermissions.SoleAdminRole))
+        {
+            if (!string.Equals(otherAdmin.Email, configuredAdminEmail, StringComparison.OrdinalIgnoreCase))
+                await users.RemoveFromRoleAsync(otherAdmin, RolePermissions.SoleAdminRole);
+        }
+    }
+    else
+    {
+        app.Logger.LogCritical("BOOTSTRAP_ADMIN_EMAIL is missing. All admin API access is denied until it is configured.");
     }
 }
 
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
-    var user = await users.FindByEmailAsync(input.Email);
-    if (user is null) return (IResult)Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
-    var roles = await users.GetRolesAsync(user);
-    if (!roles.Any(RolePermissions.IsAdminRole)) return Results.Json(new ApiError("FORBIDDEN", "هذا الحساب لا يملك صلاحية الإدارة."), statusCode: 403);
+    if (!string.Equals(input.Email?.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
+        return (IResult)Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
+
+    var user = await users.FindByEmailAsync(configuredAdminEmail);
+    if (user is null || !await users.IsInRoleAsync(user, RolePermissions.SoleAdminRole))
+        return Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
     var result = await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true);
     if (!result.Succeeded) return Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة أو الحساب مقفل مؤقتاً."), statusCode: 401);
     return Results.Ok(new { data = await AdminDto.Create(user, users) });
@@ -217,9 +248,6 @@ admin.MapGet("/overview", async (AppDbContext db) =>
         .Select(g => new { resource = g.Key, total = g.Count() }).ToListAsync();
     return Results.Ok(new { data = counts });
 }).RequireAuthorization("Permission:reports.read");
-admin.MapGet("/roles", async (RoleManager<IdentityRole> roles) =>
-    Results.Ok(new { data = await roles.Roles.OrderBy(x => x.Name).Select(x => new { id = x.Id, name = x.Name }).ToListAsync(), meta = new { page = 1, pageSize = 100, total = await roles.Roles.CountAsync() } }))
-    .RequireAuthorization("Permission:roles.manage");
 admin.MapGet("/audit-logs", async (HttpRequest request, AppDbContext db) =>
 {
     var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
@@ -261,13 +289,12 @@ app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPassw
     if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.NewPassword))
         return Results.BadRequest(new ApiError("VALIDATION_ERROR", "البريد الإلكتروني وكلمة المرور الجديدة مطلوبان."));
 
-    var user = await users.FindByEmailAsync(input.Email.Trim());
-    if (user is null)
+    if (!string.Equals(input.Email.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
         return Results.NotFound(new ApiError("ADMIN_NOT_FOUND", "حساب الإدارة غير موجود."));
 
-    var roles = await users.GetRolesAsync(user);
-    if (!roles.Contains("super_admin", StringComparer.OrdinalIgnoreCase))
-        return Results.Forbid();
+    var user = await users.FindByEmailAsync(RolePermissions.SoleAdminEmail);
+    if (user is null || !await users.IsInRoleAsync(user, RolePermissions.SoleAdminRole))
+        return Results.NotFound(new ApiError("ADMIN_NOT_FOUND", "حساب الإدارة غير موجود."));
 
     const string recoveryProvider = "WEBORA.AdminRecovery";
     const string consumedTokenName = "RecoveryTokenConsumed";

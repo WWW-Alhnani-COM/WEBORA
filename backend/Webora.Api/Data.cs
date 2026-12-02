@@ -52,29 +52,32 @@ public sealed class AuditLog
 
 public static class AdminDto
 {
-    public static async Task<object> Create(IdentityUser user, UserManager<IdentityUser> users)
-    {
-        var roles = await users.GetRolesAsync(user);
-        return new { id = user.Id, name = user.UserName, email = user.Email, roles, permissions = roles.SelectMany(RolePermissions.For).Distinct().ToArray() };
-    }
+    public static Task<object> Create(IdentityUser user, UserManager<IdentityUser> users) =>
+        Task.FromResult<object>(new
+        {
+            id = user.Id,
+            name = user.UserName,
+            email = user.Email,
+            roles = new[] { "super_admin" },
+            permissions = new[] { "*" }
+        });
 }
 
 public static class RolePermissions
 {
-    private static readonly Dictionary<string, string[]> Map = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["super_admin"] = ["*"],
-        ["catalog_manager"] = ["catalog.read", "catalog.write"],
-        ["sales_manager"] = ["orders.read", "sales.read", "customers.read"],
-        ["support_agent"] = ["support.read", "support.write", "customers.read"],
-        ["content_editor"] = ["content.read", "content.write"]
-    };
-    public static bool IsAdminRole(string role) => Map.ContainsKey(role);
-    public static string[] For(string role) => Map.TryGetValue(role, out var permissions) ? permissions : [];
+    public const string SoleAdminRole = "super_admin";
+    public const string SoleAdminEmail = "webora@admin.com";
+
+    public static bool IsAdminRole(string role) =>
+        string.Equals(role, SoleAdminRole, StringComparison.OrdinalIgnoreCase);
+
+    public static string[] For(string role) =>
+        IsAdminRole(role) ? ["*"] : [];
+
+    public static bool IsSoleAdmin(ClaimsPrincipal principal) =>
+        principal.IsInRole(SoleAdminRole) &&
+        string.Equals(principal.FindFirstValue(ClaimTypes.Email), SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
 
     public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
-        Map
-            .Where(role => principal.IsInRole(role.Key))
-            .SelectMany(role => role.Value)
-            .Any(granted => granted == "*" || string.Equals(granted, permission, StringComparison.OrdinalIgnoreCase));
+        principal.IsInRole(SoleAdminRole);
 }
