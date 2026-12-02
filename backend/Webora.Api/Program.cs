@@ -425,9 +425,9 @@ customerApi.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrinc
     var user = await users.GetUserAsync(principal);
     if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole) || CustomerAuthRules.IsReservedAdminEmail(user.Email)) return (IResult)Results.Unauthorized();
     var notification = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "customer-notifications" && !x.Archived);
-    if (notification is null || !string.Equals(ReadString(notification.Payload, "customerId"), user.Id, StringComparison.Ordinal)) return Results.NotFound(new ApiError("NOT_FOUND", "الإشعار غير موجود."));
-    try { var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(notification.Payload) ?? new(); payload["isRead"] = JsonSerializer.SerializeToElement(true); notification.Payload = JsonSerializer.Serialize(payload); notification.UpdatedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(); return Results.Ok(new { data = ToRecord(notification) }); }
-    catch (JsonException) { return Results.BadRequest(new ApiError("INVALID_NOTIFICATION", "تعذر قراءة بيانات الإشعار.")); }
+    if (notification is null || !string.Equals(ReadString(notification.Payload, "customerId"), user.Id, StringComparison.Ordinal)) return (IResult)Results.NotFound(new ApiError("NOT_FOUND", "الإشعار غير موجود."));
+    try { var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(notification.Payload) ?? new(); payload["isRead"] = JsonSerializer.SerializeToElement(true); notification.Payload = JsonSerializer.Serialize(payload); notification.UpdatedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(); return (IResult)Results.Ok(new { data = ToRecord(notification) }); }
+    catch (JsonException) { return (IResult)Results.BadRequest(new ApiError("INVALID_NOTIFICATION", "تعذر قراءة بيانات الإشعار.")); }
 });
 
 customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
@@ -589,13 +589,13 @@ admin.MapPost("/notifications/broadcast", async (JsonElement input, ClaimsPrinci
 {
     var title = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("title", out var titleValue) ? titleValue.GetString()?.Trim() : null;
     var message = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("message", out var messageValue) ? messageValue.GetString()?.Trim() : null;
-    if (string.IsNullOrWhiteSpace(title) || title.Length > 120 || string.IsNullOrWhiteSpace(message) || message.Length > 2000) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "العنوان مطلوب بحد أقصى 120 حرفاً، ونص الإشعار مطلوب بحد أقصى 2000 حرف."));
+    if (string.IsNullOrWhiteSpace(title) || title.Length > 120 || string.IsNullOrWhiteSpace(message) || message.Length > 2000) return (IResult)Results.BadRequest(new ApiError("VALIDATION_ERROR", "العنوان مطلوب بحد أقصى 120 حرفاً، ونص الإشعار مطلوب بحد أقصى 2000 حرف."));
     var customers = (await users.GetUsersInRoleAsync(CustomerAuthRules.CustomerRole)).Where(x => !CustomerAuthRules.IsReservedAdminEmail(x.Email)).ToList();
     var now = DateTimeOffset.UtcNow;
     foreach (var customer in customers) db.Records.Add(new ResourceRecord { Resource = "customer-notifications", Payload = JsonSerializer.Serialize(new { customerId = customer.Id, title, message, type = "broadcast", isRead = false, createdAt = now }) });
     db.AuditLogs.Add(Audit(actor, "broadcast", "customer-notifications", customers.Count.ToString()));
     await db.SaveChangesAsync();
-    return Results.Ok(new { data = new { sent = customers.Count, message = "تم إرسال الإشعار داخل الموقع إلى حسابات العملاء." } });
+    return (IResult)Results.Ok(new { data = new { sent = customers.Count, message = "تم إرسال الإشعار داخل الموقع إلى حسابات العملاء." } });
 }).RequireAuthorization("Permission:support.write");
 admin.MapPost("/notifications/{id:guid}/read", async (Guid id, AppDbContext db, ClaimsPrincipal actor) =>
 {
