@@ -11,7 +11,7 @@ WEBORA administration is restricted to exactly one configured account:
 - Login rejects every email except the configured administrator email.
 - The authenticated admin API group requires both the configured email claim and the `super_admin` role.
 - Every administrative permission is granted to this sole account; no specialist or secondary administrator roles are supported.
-- If `BOOTSTRAP_ADMIN_EMAIL` is missing, admin API access is denied.
+- The application does not rely on a configurable admin email; the approved address is fixed in the authorization code.
 - At startup, legacy specialist roles are removed and their memberships revoked. Any `super_admin` assignment on another account is also revoked. User accounts and customer data are not deleted.
 - The bootstrap password is used only to create the configured administrator if that account does not already exist. Existing credentials are not reset or overwritten.
 
