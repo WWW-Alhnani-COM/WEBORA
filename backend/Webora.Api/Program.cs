@@ -70,6 +70,23 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");
+
+// Readiness includes a live database connectivity check. Keep /health as a lightweight liveness probe.
+app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> logger, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var databaseConnected = await db.Database.CanConnectAsync(cancellationToken);
+        return databaseConnected
+            ? Results.Ok(new { status = "ready", database = "connected" })
+            : Results.Json(new { status = "unhealthy", database = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "WEBORA readiness check could not connect to PostgreSQL.");
+        return Results.Json(new { status = "unhealthy", database = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapGet("/", () => Results.Ok(new { service = "WEBORA API", version = "v1", status = "ready" }));
 
 using (var scope = app.Services.CreateScope())
