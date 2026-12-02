@@ -1,3 +1,18 @@
+## Unreleased — PostgreSQL image uploads and published template catalog
+
+- Added authenticated image upload for product photos using the existing PostgreSQL Records JSONB table; uploads are limited to 4 MB and JPG, PNG, or WebP with signature validation.
+- Added immutable public image URLs served from the WEBORA API origin; image bytes remain in PostgreSQL and do not depend on Render's ephemeral filesystem.
+- Replaced the product image URL text field in the admin form with a device file picker, upload progress, and a link to the saved image.
+- Added a migration that publishes the five approved catalog categories and inserts 50 distinct digital template products (10 per category), each with an English slug, Arabic description, SAR price, stock quantity 9999, published status, and selected featured flags.
+- Connected uploaded product image URLs to storefront template cards. The seeded templates intentionally have no fabricated image assets; upload the real image for each product from the admin panel.
+
+### Storage and validation notes
+
+- Image records are stored as base64 JSON values in PostgreSQL's existing Records table; no external image provider or Render disk is required.
+- Each uploaded image is limited to 4 MiB. Supported types: JPEG, PNG, WebP.
+- The migration preserves existing product/category rows and skips products whose slugs already exist.
+- Production migration execution, upload testing, and Render deployment remain pending CI and review.
+ 
 ## Unreleased — Catalog categories and EF Core migration baseline
 
 - Added an EF Core migration baseline compatible with the existing WEBORA Identity and JSONB Records schema.

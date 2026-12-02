@@ -6,6 +6,7 @@ export type Template = {
   description: string
   descriptionEn: string
   price: number
+  imageUrl?: string
   badge?: string
   stack: string
 }

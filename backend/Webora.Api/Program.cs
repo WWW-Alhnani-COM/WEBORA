@@ -170,6 +170,83 @@ app.MapGet("/api/v1/catalog/products/{slug}", async (string slug, AppDbContext d
 });
 
 
+// Product images are stored in PostgreSQL's existing Records JSONB table.
+// Each upload gets an immutable URL, so replacing an image never breaks old references.
+app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
+{
+    if (!request.HasFormContentType)
+        return Results.BadRequest(new ApiError("INVALID_UPLOAD", "يجب إرسال الصورة بصيغة multipart/form-data."));
+
+    var form = await request.ReadFormAsync();
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0)
+        return Results.BadRequest(new ApiError("FILE_REQUIRED", "اختر ملف صورة أولاً."));
+    const long maxImageBytes = 4 * 1024 * 1024;
+    if (file.Length > maxImageBytes)
+        return Results.BadRequest(new ApiError("FILE_TOO_LARGE", "الحد الأقصى لحجم الصورة 4 ميجابايت."));
+
+    var allowedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/webp"
+    };
+    if (!allowedTypes.Contains(file.ContentType))
+        return Results.BadRequest(new ApiError("INVALID_IMAGE_TYPE", "الصيغ المدعومة هي JPG وPNG وWebP فقط."));
+
+    await using var input = file.OpenReadStream();
+    using var memory = new MemoryStream();
+    await input.CopyToAsync(memory);
+    var bytes = memory.ToArray();
+    var validSignature = file.ContentType.ToLowerInvariant() switch
+    {
+        "image/jpeg" => bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+        "image/png" => bytes.Length >= 8 && bytes.Take(8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+        "image/webp" => bytes.Length >= 12 && Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" && Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP",
+        _ => false
+    };
+    if (!validSignature)
+        return Results.BadRequest(new ApiError("INVALID_IMAGE_CONTENT", "محتوى الملف لا يطابق صيغة الصورة المحددة."));
+
+    var image = new ResourceRecord
+    {
+        Resource = "product-images",
+        Payload = JsonSerializer.Serialize(new
+        {
+            contentType = file.ContentType.ToLowerInvariant(),
+            data = Convert.ToBase64String(bytes),
+            fileName = Path.GetFileName(file.FileName)
+        })
+    };
+    db.Records.Add(image);
+    db.AuditLogs.Add(Audit(actor, "upload", "product-images", image.Id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/catalog/images/{image.Id}", new
+    {
+        data = new { id = image.Id, url = $"/api/v1/catalog/images/{image.Id}" }
+    });
+}).RequireAuthorization("AdminOnly");
+
+app.MapGet("/api/v1/catalog/images/{id:guid}", async (Guid id, AppDbContext db) =>
+{
+    var image = await db.Records.AsNoTracking().FirstOrDefaultAsync(x =>
+        x.Id == id && x.Resource == "product-images" && !x.Archived);
+    if (image is null) return Results.NotFound();
+    try
+    {
+        using var payload = JsonDocument.Parse(image.Payload);
+        var root = payload.RootElement;
+        var contentType = root.GetProperty("contentType").GetString();
+        var encoded = root.GetProperty("data").GetString();
+        if (string.IsNullOrWhiteSpace(contentType) || string.IsNullOrWhiteSpace(encoded)) return Results.NotFound();
+        var bytes = Convert.FromBase64String(encoded);
+        return Results.File(bytes, contentType, enableRangeProcessing: false);
+    }
+    catch (Exception exception) when (exception is JsonException or FormatException or KeyNotFoundException)
+    {
+        return Results.NotFound();
+    }
+});
+
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
