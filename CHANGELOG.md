@@ -145,6 +145,8 @@
 - Added a typed payment-provider adapter, checkout-session request/response contracts, HTTPS redirect validation, and server-verified payment-return status handling.
 - Added real API-backed quote requests, contact/support submissions, customer registration, login, password-reset requests, and session restoration states.
 - Expanded About, Contact, FAQ, Blog, Privacy, Terms, Licences, and Refund pages with bilingual content and navigable calls to action.
+- Added a dedicated 404 page for unknown routes and improved cancelled-checkout feedback.
+- Removed the hard-coded demonstration coupon so the cart does not display an unverified discount.
 - Added loading, success, error, empty-cart, and payment-status feedback states across key customer journeys.
 - Added responsive styling for legal documents, contact forms, editorial cards, checkout feedback, and payment result states.
 - Added `docs/BACKEND_CONTRACTS.md` covering customer identity, catalog, service requests, hosting, checkout, hosted payments, CMS, security, and webhook requirements.
