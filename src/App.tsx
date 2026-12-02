@@ -94,15 +94,7 @@ function App() {
     <span>© {new Date().getFullYear()} WEBORA</span>
   </footer>
 
-  const templateCard = (item: Template) => <article className="product-card" key={item.id}>
-    <button className="product-preview" onClick={() => { window.history.pushState({}, '', templatePathForId(item.id)); setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
-      <span className="preview-window"><i /><i /><i /></span><span className="preview-layout"><b>{item.id === 'dashboard' ? '01 / DATA' : item.id === 'realestate' ? 'PROPERTY' : 'WEBORA'}</b><strong>{ar ? item.name : item.categoryEn}</strong><small>{item.stack}</small><em>↗</em></span>
-      {item.badge && <span className="product-badge">{ar ? item.badge : item.id === 'dashboard' ? 'NEW' : 'POPULAR'}</span>}
-    </button>
-    <div className="product-info"><div><span className="product-category">{ar ? item.category : item.categoryEn}</span><h3>{ar ? item.name : item.categoryEn}</h3><p>{ar ? item.description : item.descriptionEn}</p></div><div className="product-buy"><strong>{money(item.price)}</strong><button className="small-dark-button" onClick={() => addToCart({ id: item.id, name: ar ? item.name : item.categoryEn, price: item.price, qty: 1, kind: 'template' })}>{t('أضف للسلة','Add to cart')}</button></div></div>
-  </article>
-
-  return <StorefrontProvider value={{ page, ar, t, navigate, templates, templateCard, services, categories, setCategory, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, quoteSent, setQuoteSent, submitQuote, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, discount, couponCode, setCouponCode, setCouponApplied, couponApplied, total, setCart, orderPlaced, submitCheckout, setOrderPlaced, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
+  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, quoteSent, setQuoteSent, submitQuote, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, discount, couponCode, setCouponCode, setCouponApplied, couponApplied, total, setCart, orderPlaced, submitCheckout, setOrderPlaced, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
     {header}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
