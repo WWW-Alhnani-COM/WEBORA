@@ -133,3 +133,13 @@ The frontend adapter lives in `src/lib/payments/checkout.ts` and implements `Hos
 - Use explicit order/payment states and audit trails.
 - Configure CORS, CSP, HSTS, secure cookies, and webhook retry handling.
 - Keep legal policy text, business identity, tax details, and refund timelines configurable and approved before launch.
+
+
+## Same-origin storefront and administrator session
+
+- The production API host also serves the compiled React/Vite storefront from ASP.NET Core's `wwwroot`.
+- Browser API requests use the same origin as the page (`https://webora-api.onrender.com`); this avoids cross-site cookie restrictions between separate `onrender.com` subdomains.
+- The administrator session remains an HttpOnly, Secure, SameSite=Strict cookie. Do not move it into localStorage or expose it to frontend JavaScript.
+- The Render API Docker build context is the repository root so the image can build both the root Vite application and the backend project.
+- Storefront routes (including `/admin`) fall back to `wwwroot/index.html`; unknown `/api/*` routes return 404 rather than the SPA document.
+- The existing static-site service is not deleted by this code change. The consolidated storefront is served at the API host; the previous static-site URL remains a separate deployment until a deliberate redirect or retirement is configured.
