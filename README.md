@@ -94,7 +94,10 @@ The API base URL is intentionally blank until a backend is designed. Authenticat
 
 ## Frontend module map
 
-- `src/App.tsx` composes the storefront shell and page journeys.
+- `src/App.tsx` owns application-level state, navigation, and the shared storefront shell.
+- `src/pages/` contains independent home, templates, services, hosting, cart, checkout, account, and informational content page components.
+- `src/state/StorefrontContext.tsx` exposes shared storefront state and actions to page modules.
+- `src/components/catalog/TemplateCard.tsx` is the reusable template product card.
 - `src/data/catalog.ts` contains presentation-only catalog, service, and hosting-plan definitions.
 - `src/types/` contains shared domain and storefront contracts.
 - `src/config/routes.ts` owns canonical page paths and template detail URL parsing.
