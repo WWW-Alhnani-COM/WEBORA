@@ -1,3 +1,18 @@
+## Unreleased — WEBORA Tailwind v4, product components, and refreshed hero
+
+- Added Tailwind CSS v4 through the Vite plugin while keeping the existing storefront stylesheet in the base layer; the migration does not replace the existing global design system or force a site-wide rewrite.
+- Added the shadcn configuration, the ReactFrame registry alias, the `@/` source alias, and the shared `cn` class utility.
+- Added WEBORA-local React implementations of the ReactFrame Product Detail and Product Highlight interaction patterns, with Arabic RTL / English LTR support, responsive layouts, accessible controls, and reduced-motion-friendly animation.
+- Rebuilt the existing homepage carousel as a responsive WEBORA hero banner, retaining timed slide rotation, manual controls, touch navigation, and reduced-motion handling.
+- Connected the highlighted product, product-detail view, and add-to-cart interactions to the live catalog records and the existing cart state.
+- Product images remain sourced from the catalog's actual image URL; missing images use a WEBORA fallback. Ratings, reviews, discounts, option sets, and add-ons are not invented or displayed when no corresponding catalog data exists.
+- Added `motion`, `clsx`, `tailwind-merge`, Tailwind CSS v4, and the Vite integration to the package manifest. Dependency installation and production-build verification are delegated to the pull-request workflow.
+
+### Validation and source note
+
+- The components are locally authored WEBORA adaptations following the documented ReactFrame component behavior and props; the official registry-generated source was not fetched or executed in this environment.
+- GitHub Actions build and Render deployment checks are pending the pull request. No production deployment or merge is claimed by this change.
+
 ## Unreleased — Database-backed notifications and reports
 
 - Added administrator notifications stored in PostgreSQL through the existing Records JSONB resource store.
