@@ -155,3 +155,19 @@
 ### Validation
 - GitHub pull-request workflow and production build pending.
 - Manual viewport and browser-flow verification pending CI/deployment availability.
+
+
+## Unreleased — WEBORA administration frontend
+
+- Added a dedicated responsive administration workspace at `/admin`, separated from the public storefront.
+- Added administrator sign-in, session restoration, and sign-out using server-managed cookies.
+- Added dashboard metrics and management screens for orders, products, categories, services, quote requests, customers, subscriptions, invoices, support tickets, CMS pages, and articles.
+- Added API-backed search, pagination, and create/edit/delete interactions for products, categories, services, pages, and articles, with loading, empty, success, and error states.
+- Added admin endpoint constants and a backend hand-off contract covering authentication, authorization, resource APIs, validation, and audit requirements.
+- The interface never fabricates business records or dashboard metrics; it displays server responses only.
+
+### Validation and integration boundary
+
+- Admin endpoints are frontend contracts and must be implemented by the backend before live administration can operate.
+- Configure `VITE_API_BASE_URL` in Render before using the admin workspace.
+- Build validation and browser-level responsive verification are pending the pull-request workflow and preview deployment.

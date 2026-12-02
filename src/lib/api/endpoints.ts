@@ -44,4 +44,11 @@ export const apiPaths = {
     pages: '/api/v1/content/pages',
     articles: '/api/v1/content/articles',
   },
+  admin: {
+    login: '/api/v1/admin/auth/login', logout: '/api/v1/admin/auth/logout', me: '/api/v1/admin/auth/me',
+    orders: '/api/v1/admin/orders', products: '/api/v1/admin/products', categories: '/api/v1/admin/categories',
+    services: '/api/v1/admin/services', quotes: '/api/v1/admin/service-requests', customers: '/api/v1/admin/customers',
+    subscriptions: '/api/v1/admin/subscriptions', invoices: '/api/v1/admin/invoices', support: '/api/v1/admin/support-tickets',
+    pages: '/api/v1/admin/content/pages', articles: '/api/v1/admin/content/articles',
+  },
 } as const
