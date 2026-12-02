@@ -407,6 +407,36 @@ app.MapPost("/api/v1/auth/logout", async (SignInManager<IdentityUser> signIn) =>
     return Results.NoContent();
 }).AllowAnonymous();
 
+// Customer order portal. Every query is scoped to the authenticated customer identity.
+var customerApi = app.MapGroup("/api/v1/customer").RequireAuthorization();
+customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "orders" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt).ToListAsync();
+    var owned = records.Where(x => IsOwnedByCustomer(x.Payload, user.Id, user.Email))
+        .Select(x => ToCustomerOrder(x)).ToArray();
+    return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
+});
+customerApi.MapGet("/orders/{id:guid}", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+
+    var record = await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Id == id && x.Resource == "orders" && !x.Archived);
+    if (record is null || !IsOwnedByCustomer(record.Payload, user.Id, user.Email))
+        return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
+    return Results.Ok(new { data = ToCustomerOrder(record, includeDetails: true) });
+});
+
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
     if (!string.Equals(input.Email?.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
