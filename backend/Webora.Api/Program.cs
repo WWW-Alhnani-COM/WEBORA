@@ -346,6 +346,27 @@ app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserM
         return Results.Problem("تعذر حفظ بيانات حساب العميل. حاول مرة أخرى لاحقاً.");
     }
 
+    // Persist an administrator notification for each newly registered customer.
+    // Notifications use the existing PostgreSQL Records JSONB store.
+    await using (var notificationScope = app.Services.CreateAsyncScope())
+    {
+        var notificationDb = notificationScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        notificationDb.Records.Add(new ResourceRecord
+        {
+            Resource = "notifications",
+            Payload = JsonSerializer.Serialize(new
+            {
+                title = "عميل جديد",
+                message = $"تم إنشاء حساب عميل جديد: {email}",
+                type = "customer_registered",
+                relatedResource = "customers",
+                relatedId = user.Id,
+                isRead = false,
+                createdAt = DateTimeOffset.UtcNow
+            })
+        });
+        await notificationDb.SaveChangesAsync();
+    }
     await signIn.SignInAsync(user, isPersistent: false);
     return Results.Created("/api/v1/auth/me", new
     {
@@ -422,7 +443,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["subscriptions"] = ["sales.read"], ["invoices"] = ["sales.read"], ["support-tickets"] = ["support.read"],
     ["content/pages"] = ["content.read"], ["content/articles"] = ["content.read"], ["promotions"] = ["catalog.read"],
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
-    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"]
+    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
 var writable = new HashSet<string>(["products", "categories", "services", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
@@ -485,6 +506,59 @@ admin.MapGet("/overview", async (AppDbContext db) =>
         .Select(g => new { resource = g.Key, total = g.Count() }).ToListAsync();
     return Results.Ok(new { data = counts });
 }).RequireAuthorization("Permission:reports.read");
+admin.MapGet("/reports/summary", async (AppDbContext db) =>
+{
+    var reportResources = new[] { "orders", "customers", "service-requests", "subscriptions", "invoices", "payments" };
+    var records = await db.Records.AsNoTracking()
+        .Where(x => !x.Archived && reportResources.Contains(x.Resource))
+        .ToListAsync();
+    var rows = reportResources.Select(resource => new
+    {
+        metric = resource,
+        value = records.Count(x => x.Resource == resource)
+    }).ToList();
+    decimal paidRevenue = 0;
+    foreach (var payment in records.Where(x => x.Resource == "payments"))
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payment.Payload);
+            var root = document.RootElement;
+            var status = root.TryGetProperty("status", out var statusValue) ? statusValue.GetString() : null;
+            if (!string.Equals(status, "paid", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(status, "confirmed", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (root.TryGetProperty("amount", out var amount) && amount.TryGetDecimal(out var amountValue)) paidRevenue += amountValue;
+            else if (root.TryGetProperty("total", out var total) && total.TryGetDecimal(out var totalValue)) paidRevenue += totalValue;
+        }
+        catch (JsonException) { }
+    }
+    rows.Add(new { metric = "confirmed-payment-total", value = (object)paidRevenue });
+    return Results.Ok(new { data = rows, meta = new { total = rows.Count, generatedAt = DateTimeOffset.UtcNow } });
+}).RequireAuthorization("Permission:reports.read");
+
+admin.MapPost("/notifications/{id:guid}/read", async (Guid id, AppDbContext db, ClaimsPrincipal actor) =>
+{
+    var notification = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "notifications" && !x.Archived);
+    if (notification is null) return Results.NotFound(new ApiError("NOT_FOUND", "الإشعار غير موجود."));
+    try
+    {
+        using var document = JsonDocument.Parse(notification.Payload);
+        var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(notification.Payload) ?? new();
+        payload["isRead"] = JsonDocument.Parse("true").RootElement.Clone();
+        notification.Payload = JsonSerializer.Serialize(payload);
+        notification.UpdatedAt = DateTimeOffset.UtcNow;
+        db.AuditLogs.Add(Audit(actor, "mark-read", "notifications", id.ToString()));
+        await db.SaveChangesAsync();
+        return Results.Ok(new { data = ToRecord(notification) });
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest(new ApiError("INVALID_NOTIFICATION", "تعذر قراءة بيانات الإشعار."));
+    }
+}).RequireAuthorization("Permission:support.read");
+
 admin.MapGet("/audit-logs", async (HttpRequest request, AppDbContext db) =>
 {
     var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
