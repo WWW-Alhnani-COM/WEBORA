@@ -1,3 +1,17 @@
+## Unreleased — Customer registration and authentication
+
+- Implemented PostgreSQL-backed customer registration, sign-in, session restoration, and sign-out using ASP.NET Core Identity.
+- Enforced unique email addresses, the existing 12-character password policy, failed-login lockout, and a dedicated customer role.
+- Reserved the WEBORA administrator email from public customer registration and customer sign-in; customer identities cannot satisfy administrator authorization policies.
+- Preserved the existing administrator role and all existing catalog/business records.
+- Updated the customer account form to show safe API validation messages and align its password minimum with the backend policy.
+
+### Scope and validation
+
+- Customer email confirmation and outbound password-reset delivery are not enabled because no email delivery provider is configured.
+- Automated backend build/tests and frontend build are required before merge and deployment.
+- No customer accounts or sample records were inserted into production by this change.
+
 ## Unreleased — Same-origin storefront hosting
 
 - Updated the API container build to compile the React/Vite storefront and publish its assets into ASP.NET Core `wwwroot`.
