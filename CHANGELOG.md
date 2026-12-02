@@ -19,3 +19,20 @@
 - Preserved the existing CSS-generated orbits, W core, labels, and accents as an overlay above the image.
 - Kept Arabic RTL and English LTR hero copy aligned independently of the image layer.
 - Image asset is intentionally not included yet; add it manually at `public/images/hero/webora-hero.webp`.
+
+
+## Unreleased — Storefront commerce experience
+
+- Expanded the homepage with a featured template catalog, service highlights, and hosting callout.
+- Added searchable and filterable template categories with template detail views.
+- Added custom development service pages and a quote-request form (frontend demonstration only).
+- Added hosting plan comparison and plan selection into the cart (no hosting provisioning).
+- Added customer account preview, cart quantity management, order summary, and demo checkout.
+- Added Arabic RTL and English LTR copy across the storefront flows and responsive layouts.
+- Preserved the WEBORA hero image path and CSS-generated geometry overlay.
+
+### Scope and validation
+
+- Cart, forms, sign-in preview, and demo order state are client-side only; no customer data is sent to a backend.
+- Online payment, real authentication, persistent orders/downloads, subscriptions, and hosting provisioning are not connected.
+- Production build and deployment status remain to be verified.
