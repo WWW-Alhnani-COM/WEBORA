@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { pathForPage, resolvePage, resolveTemplateId, templatePathForId, type PageRoute } from './config/routes'
+import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
 import { categories, hostingPlans, services, templates, type CartLine, type Template } from './data/catalog'
 import { StorefrontProvider } from './state/StorefrontContext'
