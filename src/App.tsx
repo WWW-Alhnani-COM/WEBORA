@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { pathForPage, resolvePage, type PageRoute } from './config/routes'
+import { pathForPage, resolvePage, resolveTemplateId, templatePathForId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
 
 type Language = 'ar' | 'en'
@@ -37,7 +37,7 @@ function App() {
   const [language, setLanguage] = useState<Language>('ar')
   const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
   const [category, setCategory] = useState('الكل')
-  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(() => { const id = resolveTemplateId(window.location.pathname); return templates.find(item => item.id === id) ?? null })
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
   const [notice, setNotice] = useState('')
   const [quoteSent, setQuoteSent] = useState(false)
@@ -54,7 +54,7 @@ function App() {
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
   useEffect(() => {
-    const handlePopState = () => { setPage(resolvePage(window.location.pathname)); setSelectedTemplate(null); setNotice('') }
+    const handlePopState = () => { const pathname = window.location.pathname; const templateId = resolveTemplateId(pathname); setPage(resolvePage(pathname)); setSelectedTemplate(templates.find(item => item.id === templateId) ?? null); setNotice('') }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
@@ -114,7 +114,7 @@ function App() {
   </footer>
 
   const templateCard = (item: Template) => <article className="product-card" key={item.id}>
-    <button className="product-preview" onClick={() => { window.history.pushState({}, '', pathForPage('templates')); setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
+    <button className="product-preview" onClick={() => { window.history.pushState({}, '', templatePathForId(item.id)); setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
       <span className="preview-window"><i /><i /><i /></span><span className="preview-layout"><b>{item.id === 'dashboard' ? '01 / DATA' : item.id === 'realestate' ? 'PROPERTY' : 'WEBORA'}</b><strong>{ar ? item.name : item.categoryEn}</strong><small>{item.stack}</small><em>↗</em></span>
       {item.badge && <span className="product-badge">{ar ? item.badge : item.id === 'dashboard' ? 'NEW' : 'POPULAR'}</span>}
     </button>
@@ -143,7 +143,7 @@ function App() {
 
     {page === 'templates' && <section className="page-section"><div className="page-heading"><div className="eyebrow"><span />{t('المكتبة الرقمية','DIGITAL LIBRARY')}</div><h1>{t('قوالب جاهزة لمشاريعك','Ready-made templates')}</h1><p>{t('اختر نقطة انطلاق مناسبة، وخصصها لتناسب علامتك التجارية.','Choose a starting point and customize it for your brand.')}</p></div>
       <div className="catalog-toolbar"><div className="category-chips">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{ar ? item : item === 'الكل' ? 'All' : templates.find(tpl => tpl.category === item)?.categoryEn}</button>)}</div><input value={search} onChange={event => setSearch(event.target.value)} placeholder={t('ابحث عن قالب...','Search templates...')} aria-label={t('بحث القوالب','Search templates')} /></div>
-      {selectedTemplate ? <div className="template-detail"><button className="back-link" onClick={() => setSelectedTemplate(null)}>← {t('العودة للقوالب','Back to templates')}</button><div className="detail-preview"><span>WEBORA / {selectedTemplate.id.toUpperCase()}</span><strong>{ar ? selectedTemplate.name : selectedTemplate.categoryEn}</strong><small>{selectedTemplate.stack}</small></div><div className="detail-copy"><span className="product-category">{ar ? selectedTemplate.category : selectedTemplate.categoryEn}</span><h2>{ar ? selectedTemplate.name : selectedTemplate.categoryEn}</h2><p>{ar ? selectedTemplate.description : selectedTemplate.descriptionEn}</p><ul><li>{t('ملفات المصدر ضمن المنتج بعد إتمام الشراء','Source files included after purchase')}</li><li>{t('تصميم متجاوب وقابل للتخصيص','Responsive and customizable design')}</li><li>{t('تعليمات تشغيل وتخصيص','Setup and customization notes')}</li></ul><strong className="detail-price">{money(selectedTemplate.price)}</strong><button className="button button-dark" onClick={() => { addToCart({ id: selectedTemplate.id, name: ar ? selectedTemplate.name : selectedTemplate.categoryEn, price: selectedTemplate.price, qty: 1, kind: 'template' }); setSelectedTemplate(null) }}>{t('أضف إلى السلة','Add to cart')}</button></div></div> : <div className="product-grid">{visibleTemplates.map(templateCard)}{visibleTemplates.length === 0 && <p className="empty-state">{t('لا توجد قوالب مطابقة للبحث.','No templates match your search.')}</p>}</div>}
+      {selectedTemplate ? <div className="template-detail"><button className="back-link" onClick={() => { window.history.pushState({}, '', pathForPage('templates')); setSelectedTemplate(null) }}>← {t('العودة للقوالب','Back to templates')}</button><div className="detail-preview"><span>WEBORA / {selectedTemplate.id.toUpperCase()}</span><strong>{ar ? selectedTemplate.name : selectedTemplate.categoryEn}</strong><small>{selectedTemplate.stack}</small></div><div className="detail-copy"><span className="product-category">{ar ? selectedTemplate.category : selectedTemplate.categoryEn}</span><h2>{ar ? selectedTemplate.name : selectedTemplate.categoryEn}</h2><p>{ar ? selectedTemplate.description : selectedTemplate.descriptionEn}</p><ul><li>{t('ملفات المصدر ضمن المنتج بعد إتمام الشراء','Source files included after purchase')}</li><li>{t('تصميم متجاوب وقابل للتخصيص','Responsive and customizable design')}</li><li>{t('تعليمات تشغيل وتخصيص','Setup and customization notes')}</li></ul><strong className="detail-price">{money(selectedTemplate.price)}</strong><button className="button button-dark" onClick={() => { addToCart({ id: selectedTemplate.id, name: ar ? selectedTemplate.name : selectedTemplate.categoryEn, price: selectedTemplate.price, qty: 1, kind: 'template' }); window.history.pushState({}, '', pathForPage('templates')); setSelectedTemplate(null) }}>{t('أضف إلى السلة','Add to cart')}</button></div></div> : <div className="product-grid">{visibleTemplates.map(templateCard)}{visibleTemplates.length === 0 && <p className="empty-state">{t('لا توجد قوالب مطابقة للبحث.','No templates match your search.')}</p>}</div>}
     </section>}
 
     {page === 'services' && <section className="page-section"><div className="page-heading"><div className="eyebrow"><span />{t('حلول حسب الطلب','MADE FOR YOUR BUSINESS')}</div><h1>{t('خدمات التطوير الرقمي','Digital development services')}</h1><p>{t('صف احتياجك وسنراجع التفاصيل لتحديد النطاق والمدة والتكلفة.','Tell us what you need and we will review the scope, timeline, and estimate.')}</p></div>
