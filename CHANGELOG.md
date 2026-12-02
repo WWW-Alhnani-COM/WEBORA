@@ -120,3 +120,10 @@
 ### Validation
 - Source changes committed to a dedicated feature branch.
 - TypeScript and production build validation pending the pull-request workflow.
+
+
+## Unreleased — Homepage build fix
+
+- Replaced the accidentally embedded literal `\\n` sequence in the homepage carousel effect with a valid line break.
+- Restored the intended reduced-motion guard followed by the carousel interval setup and cleanup.
+- Validation: TypeScript and Vite production build are being run through the repository pull-request workflow.
