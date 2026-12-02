@@ -177,6 +177,8 @@ using (var scope = app.Services.CreateScope())
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     if (!await roles.RoleExistsAsync(RolePermissions.SoleAdminRole))
         await roles.CreateAsync(new IdentityRole(RolePermissions.SoleAdminRole));
+    if (!await roles.RoleExistsAsync(CustomerAuthRules.CustomerRole))
+        await roles.CreateAsync(new IdentityRole(CustomerAuthRules.CustomerRole));
 
     var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
     var bootstrapPassword = builder.Configuration["BOOTSTRAP_ADMIN_PASSWORD"];
@@ -202,7 +204,7 @@ using (var scope = app.Services.CreateScope())
         }
 
         // Remove all legacy specialist roles and revoke super-admin access from every other account.
-        foreach (var legacyRole in await roles.Roles.Where(r => r.Name != RolePermissions.SoleAdminRole).ToListAsync())
+        foreach (var legacyRole in await roles.Roles.Where(r => r.Name != RolePermissions.SoleAdminRole && r.Name != CustomerAuthRules.CustomerRole).ToListAsync())
         {
             foreach (var member in await users.GetUsersInRoleAsync(legacyRole.Name!))
                 await users.RemoveFromRoleAsync(member, legacyRole.Name!);
@@ -220,6 +222,92 @@ using (var scope = app.Services.CreateScope())
         app.Logger.LogCritical("BOOTSTRAP_ADMIN_EMAIL is missing. All admin API access is denied until it is configured.");
     }
 }
+
+// Customer identity endpoints. Customer accounts are always assigned the customer role;
+// the reserved administrator identity can never be registered or used through these routes.
+app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+{
+    var name = input.Name?.Trim();
+    var email = input.Email?.Trim();
+    if (string.IsNullOrWhiteSpace(name) || name.Length < 2 || name.Length > 120)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "الاسم الكامل مطلوب ويجب أن يتراوح بين حرفين و120 حرفاً."));
+    if (string.IsNullOrWhiteSpace(email) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "أدخل بريداً إلكترونياً صالحاً."));
+    if (string.IsNullOrWhiteSpace(input.Password))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "كلمة المرور مطلوبة."));
+    if (CustomerAuthRules.IsReservedAdminEmail(email))
+        return Results.Conflict(new ApiError("EMAIL_UNAVAILABLE", "لا يمكن إنشاء حساب عميل بهذا البريد الإلكتروني."));
+    if (await users.FindByEmailAsync(email) is not null)
+        return Results.Conflict(new ApiError("EMAIL_ALREADY_REGISTERED", "هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلاً من إنشاء حساب جديد."));
+
+    var user = new IdentityUser
+    {
+        UserName = email,
+        Email = email,
+        EmailConfirmed = false,
+        LockoutEnabled = true
+    };
+    var created = await users.CreateAsync(user, input.Password);
+    if (!created.Succeeded)
+        return Results.BadRequest(new ApiError("REGISTRATION_INVALID", string.Join(" ", created.Errors.Select(error => error.Description))));
+
+    var assigned = await users.AddToRoleAsync(user, CustomerAuthRules.CustomerRole);
+    if (!assigned.Succeeded)
+    {
+        await users.DeleteAsync(user);
+        return Results.Problem("تعذر إعداد صلاحيات حساب العميل. حاول مرة أخرى لاحقاً.");
+    }
+
+    var claim = await users.AddClaimAsync(user, new Claim(CustomerAuthRules.DisplayNameClaim, name));
+    if (!claim.Succeeded)
+    {
+        await users.DeleteAsync(user);
+        return Results.Problem("تعذر حفظ بيانات حساب العميل. حاول مرة أخرى لاحقاً.");
+    }
+
+    await signIn.SignInAsync(user, isPersistent: false);
+    return Results.Created("/api/v1/auth/me", new
+    {
+        data = new { id = user.Id, email = user.Email, name }
+    });
+}).AllowAnonymous();
+
+app.MapPost("/api/v1/auth/login", async (LoginRequest input, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+{
+    var email = input.Email?.Trim();
+    if (string.IsNullOrWhiteSpace(email) || CustomerAuthRules.IsReservedAdminEmail(email))
+        return Results.Json(new ApiError("INVALID_CREDENTIALS", "البريد الإلكتروني أو كلمة المرور غير صحيحة."), statusCode: StatusCodes.Status401Unauthorized);
+
+    var user = await users.FindByEmailAsync(email);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole))
+        return Results.Json(new ApiError("INVALID_CREDENTIALS", "البريد الإلكتروني أو كلمة المرور غير صحيحة."), statusCode: StatusCodes.Status401Unauthorized);
+
+    var result = await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true);
+    if (!result.Succeeded)
+        return Results.Json(new ApiError("INVALID_CREDENTIALS", "البريد الإلكتروني أو كلمة المرور غير صحيحة أو الحساب مقفل مؤقتاً."), statusCode: StatusCodes.Status401Unauthorized);
+
+    var claims = await users.GetClaimsAsync(user);
+    var displayName = claims.FirstOrDefault(claim => claim.Type == CustomerAuthRules.DisplayNameClaim)?.Value ?? user.UserName;
+    return Results.Ok(new { data = new { id = user.Id, email = user.Email, name = displayName } });
+}).AllowAnonymous();
+
+app.MapGet("/api/v1/auth/me", async (ClaimsPrincipal principal, UserManager<IdentityUser> users) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+
+    var claims = await users.GetClaimsAsync(user);
+    var displayName = claims.FirstOrDefault(claim => claim.Type == CustomerAuthRules.DisplayNameClaim)?.Value ?? user.UserName;
+    return Results.Ok(new { data = new { id = user.Id, email = user.Email, name = displayName } });
+}).RequireAuthorization();
+
+app.MapPost("/api/v1/auth/logout", async (SignInManager<IdentityUser> signIn) =>
+{
+    await signIn.SignOutAsync();
+    return Results.NoContent();
+}).AllowAnonymous();
 
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
