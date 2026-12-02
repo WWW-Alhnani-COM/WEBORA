@@ -138,7 +138,7 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll }
       : orders.length === 0 ? <div className="customer-orders-state"><span>▤</span><h4>{t('لا توجد طلبات حتى الآن', 'No orders yet')}</h4><p>{t('ستظهر طلباتك هنا بعد تسجيلها في حسابك.', 'Your orders will appear here once they are placed and linked to your account.')}</p></div>
       : <div className="customer-orders-list">{visibleOrders.map(order => <article className="customer-order-card" key={order.id}>
         <div><span>{t('رقم الطلب', 'ORDER')} #{order.orderNumber}</span><strong>{order.total == null ? '—' : money(order.total)}</strong><small>{formatDate(order.createdAt, ar)}</small></div>
-        <div><b className={'customer-order-status status-' + order.status}>{statusLabel(order.status, ar)}</b><small>{t('عدد العناصر', 'Items')}: {order.itemsCount ?? order.items?.length ?? 0}</small><button onClick={() => void openOrder(order)} disabled={detailLoading}>{detailLoading ? t('جارٍ الفتح…', 'Loading…') : t('التفاصيل', 'Details')} ↗</button></div>
+        <div><b className={'customer-order-status status-' + order.status}>{statusLabel(order.status, ar)}</b><small>{t('عدد العناصر', 'Items')}: {order.itemsCount ?? order.items?.length ?? 0}</small><button onClick={() => compact ? onViewAll?.() : void openOrder(order)} disabled={detailLoading}>{compact ? t('عرض الطلبات', 'View orders') : detailLoading ? t('جارٍ الفتح…', 'Loading…') : t('التفاصيل', 'Details')} ↗</button></div>
       </article>)}</div>}
   </section>
 }
