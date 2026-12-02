@@ -181,3 +181,11 @@
 - Added Docker deployment files and environment-variable setup documentation. No credentials or sample business records are committed.
 - The current generic JSONB store is a foundation only; commerce workflows, domain-specific validation, per-permission authorization, and payment integrations remain outstanding.
 - Validation: source reviewed; a local .NET build could not be run because the current execution environment does not have the .NET SDK installed.
+
+## Unreleased — Database readiness health endpoint
+
+- Kept `/health` as the lightweight API liveness endpoint.
+- Added `/health/ready` to verify that the API can establish a connection to PostgreSQL.
+- Returns HTTP 200 with `status: ready` and `database: connected` when the database is reachable.
+- Returns HTTP 503 with a generic unhealthy response when the database cannot be reached; internal exception details are logged server-side and are not exposed to clients.
+- Validation: source-level review completed; build and live endpoint verification are pending deployment.
