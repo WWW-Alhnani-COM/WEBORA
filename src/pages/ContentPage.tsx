@@ -104,7 +104,7 @@ export function ContentPage() {
     setContactStatus('loading')
     setContactError('')
     try {
-      await api.post(apiPaths.customer.supportTickets, contact)
+      await api.post(apiPaths.contactMessages, contact)
       setContactStatus('success')
       setContact({ name: '', email: '', subject: '', message: '' })
     } catch {
