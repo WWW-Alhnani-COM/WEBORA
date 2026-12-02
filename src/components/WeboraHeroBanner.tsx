@@ -24,7 +24,9 @@ function ratioClass(value?: string) {
 }
 export function WeboraHeroBanner({ slides, ar, note, onNavigate, placement = 'hero' }: Props) {
   const [activeSlide, setActiveSlide] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [hoverPaused, setHoverPaused] = useState(false)
+  const [manualPaused, setManualPaused] = useState(false)
+  const paused = hoverPaused || manualPaused
   const touchStartX = useRef<number | null>(null)
   const reduceMotion = useReducedMotion()
   const slide = slides[activeSlide]
@@ -49,8 +51,8 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate, placement = 'he
   return <section dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} aria-roledescription='carousel'
     aria-label={placement === 'top' ? (ar ? 'بنرات ترويجية علوية' : 'Top promotional banners') : placement === 'inline' ? (ar ? 'بنرات بين الأقسام' : 'Inline promotional banners') : (ar ? 'بنر ويبورا الرئيسي' : 'WEBORA featured banner')}
     className={'webora-banner-placement ' + (contained ? 'webora-banner-contained ' : 'webora-banner-full ') + 'webora-banner-' + placement}
-    style={style} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-    onFocusCapture={() => setPaused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false) }}
+    style={style} onMouseEnter={() => setHoverPaused(true)} onMouseLeave={() => setHoverPaused(false)}
+    onFocusCapture={() => setHoverPaused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHoverPaused(false) }}
     onTouchStart={event => { touchStartX.current = event.touches[0]?.clientX ?? null }}
     onTouchEnd={event => { if (touchStartX.current === null) return; const distance = event.changedTouches[0].clientX - touchStartX.current; if (Math.abs(distance) > 45) move(distance < 0 ? 1 : -1); touchStartX.current = null }}
     onKeyDown={event => { if (event.key === 'ArrowRight') move(ar ? -1 : 1); if (event.key === 'ArrowLeft') move(ar ? 1 : -1) }} tabIndex={0}>
@@ -68,6 +70,6 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate, placement = 'he
       </motion.article></AnimatePresence>
       {slides.length > 1 && settings.showArrows !== false && <><button type='button' className='webora-banner-arrow webora-banner-prev' onClick={() => move(-1)} aria-label={ar ? 'الشريحة السابقة' : 'Previous slide'}>‹</button><button type='button' className='webora-banner-arrow webora-banner-next' onClick={() => move(1)} aria-label={ar ? 'الشريحة التالية' : 'Next slide'}>›</button></>}
       {slides.length > 1 && settings.showDots !== false && <div className='webora-banner-dots' role='group' aria-label={ar ? 'اختيار الشريحة' : 'Choose slide'}>{slides.map((item, index) => <button key={item.id ?? index} type='button' aria-label={(ar ? 'الشريحة ' : 'Slide ') + (index + 1)} aria-current={activeSlide === index ? 'true' : undefined} className={activeSlide === index ? 'is-active' : ''} onClick={() => setActiveSlide(index)} />)}</div>}
-      {slides.length > 1 && settings.autoPlay !== false && !reduceMotion && <button type='button' className='webora-banner-pause' onClick={() => setPaused(value => !value)} aria-label={paused ? (ar ? 'استئناف التمرير التلقائي' : 'Resume autoplay') : (ar ? 'إيقاف التمرير التلقائي' : 'Pause autoplay')}>{paused ? '▶' : 'Ⅱ'}</button>}
+      {slides.length > 1 && settings.autoPlay !== false && !reduceMotion && <button type='button' className='webora-banner-pause' onClick={() => setManualPaused(value => !value)} aria-label={manualPaused ? (ar ? 'استئناف التمرير التلقائي' : 'Resume autoplay') : (ar ? 'إيقاف التمرير التلقائي' : 'Pause autoplay')}>{manualPaused ? '▶' : 'Ⅱ'}</button>}
     </div></section>
 }
