@@ -166,26 +166,3 @@
   .ad-banner-table .ad-row-actions { min-width: 155px; }
 }
 
-/* Responsive, position-aware storefront banner system */
-.webora-banner-placement{width:100%;margin-block:var(--banner-margin-top,28px) var(--banner-margin-bottom,32px);position:relative;z-index:1}
-.webora-banner-contained{padding-inline:clamp(14px,3.2vw,48px)}
-.webora-banner-frame{position:relative;width:100%;overflow:hidden;isolation:isolate;background:#20261e;color:#fff;aspect-ratio:16/9;min-height:190px}
-.webora-banner-frame.banner-ratio-3-1{aspect-ratio:3/1}.webora-banner-frame.banner-ratio-8-1{aspect-ratio:8/1}.webora-banner-frame.banner-ratio-3-4{aspect-ratio:3/4}.webora-banner-frame.banner-ratio-9-16{aspect-ratio:9/16}.webora-banner-frame.banner-ratio-custom{aspect-ratio:auto;height:var(--banner-height-desktop)}
-.webora-banner-top .webora-banner-frame{min-height:92px}.webora-banner-inline .webora-banner-frame{min-height:180px}
-.webora-banner-slide,.webora-banner-picture,.webora-banner-image,.webora-banner-overlay{position:absolute;inset:0;width:100%;height:100%}
-.webora-banner-image{object-fit:var(--banner-image-fit,cover);object-position:var(--banner-image-position,center)}
-.webora-banner-overlay{z-index:1;background:linear-gradient(90deg,rgba(12,18,13,.82),rgba(12,18,13,.42) 58%,rgba(12,18,13,.12))}
-.webora-banner-copy{position:absolute;z-index:2;inset-block:0;width:min(72%,760px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(18px,4vw,64px);text-align:start}
-.webora-banner-align-center{inset-inline:0;margin-inline:auto;align-items:center;text-align:center}.webora-banner-align-end{inset-inline-start:auto;inset-inline-end:0;align-items:flex-end;text-align:end}
-.webora-banner-copy h2{margin:8px 0 0;color:#fff;font-size:clamp(1.35rem,3.2vw,3.5rem);line-height:1.22;font-weight:750}.webora-banner-copy h2 span{display:block;color:#d6f58e}
-.webora-banner-copy p{max-width:620px;margin:12px 0 0;color:rgba(255,255,255,.86);font-size:clamp(.75rem,1.1vw,1rem);line-height:1.9}
-.webora-banner-eyebrow{color:#d6f58e;font-size:clamp(.65rem,.9vw,.85rem);font-weight:650}.webora-banner-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
-.webora-banner-actions button{min-height:42px;border:0;border-radius:10px;padding:0 18px;background:#c8f169;color:#20261e;font-size:13px;font-weight:750;cursor:pointer}.webora-banner-actions button span{margin-inline-start:10px}
-.webora-banner-actions .webora-banner-secondary{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.08);color:#fff}.webora-banner-note{margin-top:18px;color:rgba(255,255,255,.68);font-size:10px}
-.webora-banner-arrow{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(16,22,17,.52);color:#fff;font-size:30px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
-.webora-banner-prev{inset-inline-start:16px}.webora-banner-next{inset-inline-end:16px}.webora-banner-dots{position:absolute;z-index:3;inset-inline:0;bottom:14px;display:flex;justify-content:center;gap:7px}
-.webora-banner-dots button{width:7px;height:7px;padding:0;border:0;border-radius:10px;background:rgba(255,255,255,.55);cursor:pointer}.webora-banner-dots button.is-active{width:24px;background:#c8f169}
-.webora-banner-pause{position:absolute;z-index:3;inset-inline-end:14px;top:14px;width:30px;height:30px;border:1px solid rgba(255,255,255,.4);border-radius:50%;background:rgba(0,0,0,.35);color:white;cursor:pointer}
-.webora-banner-frame button:focus-visible{outline:3px solid #c8f169;outline-offset:3px}
-@media(max-width:640px){.webora-banner-contained{padding-inline:12px}.webora-banner-frame[data-mobile-ratio='banner-ratio-3-4']{aspect-ratio:3/4}.webora-banner-frame[data-mobile-ratio='banner-ratio-9-16']{aspect-ratio:9/16}.webora-banner-frame[data-mobile-ratio='banner-ratio-16-9']{aspect-ratio:16/9}.webora-banner-frame[data-mobile-ratio='banner-ratio-custom']{aspect-ratio:auto;height:var(--banner-height-mobile)}.webora-banner-frame[data-mobile-ratio='banner-ratio-3-1']{aspect-ratio:3/1}.webora-banner-frame[data-mobile-ratio='banner-ratio-8-1']{aspect-ratio:8/1}.webora-banner-copy{width:88%;padding:18px}.webora-banner-copy h2{font-size:clamp(1.15rem,6vw,2rem)}.webora-banner-copy p{font-size:11px;line-height:1.7;margin-top:8px}.webora-banner-actions{gap:7px;margin-top:12px}.webora-banner-actions button{min-height:36px;padding-inline:12px;font-size:11px}.webora-banner-note{display:none}.webora-banner-arrow{width:32px;height:32px;font-size:23px}.webora-banner-prev{inset-inline-start:8px}.webora-banner-next{inset-inline-end:8px}.webora-banner-top .webora-banner-copy p,.webora-banner-top .webora-banner-note{display:none}}
-@media(prefers-reduced-motion:reduce){.webora-banner-placement *,.webora-banner-placement *:before,.webora-banner-placement *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
