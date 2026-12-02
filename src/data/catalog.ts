@@ -1,10 +1,7 @@
 import type { CartLine, Template } from '../types/storefront'
 export type { CartLine, Template } from '../types/storefront'
 
- { id: string; name: string; category: string; categoryEn: string; description: string; descriptionEn: string; price: number; badge?: string; stack: string }
- { id: string; name: string; price: number; qty: number; kind: 'template' | 'hosting' }
-
-const templates: Template[] = [
+export const templates: Template[] = [
   { id: 'storefront', name: 'متجر إلكتروني فاخر', category: 'المتاجر الإلكترونية', categoryEn: 'E-commerce', description: 'واجهة متجر عصرية قابلة للتخصيص مع صفحات المنتجات والتصنيفات.', descriptionEn: 'A modern customizable storefront with product and category pages.', price: 249, badge: 'الأكثر طلباً', stack: 'React · Tailwind' },
   { id: 'agency', name: 'موقع شركة احترافي', category: 'مواقع الشركات', categoryEn: 'Business websites', description: 'موقع تعريفي متكامل للشركات ومقدمي الخدمات.', descriptionEn: 'A complete corporate website for businesses and service providers.', price: 199, stack: 'HTML · CSS · JS' },
   { id: 'dashboard', name: 'لوحة تحكم إدارية', category: 'لوحات التحكم', categoryEn: 'Dashboards', description: 'لوحة تحكم منظمة لإدارة البيانات والمؤشرات والتقارير.', descriptionEn: 'A structured admin dashboard for data, metrics, and reports.', price: 299, badge: 'جديد', stack: 'React · TypeScript' },
@@ -29,3 +26,4 @@ export const hostingPlans = [
   { id: 'business', name: 'الأعمال', en: 'Business', price: 59, annualPrice: 590, period: 'شهرياً', enPeriod: 'monthly', features: ['حتى 5 مواقع', 'شهادة SSL', 'نسخ احتياطي يومي', 'دعم أسرع'], enFeatures: ['Up to 5 websites', 'SSL certificate', 'Daily backups', 'Priority support'], featured: true },
   { id: 'pro', name: 'الاحترافية', en: 'Professional', price: 119, annualPrice: 1190, period: 'شهرياً', enPeriod: 'monthly', features: ['حتى 15 موقعاً', 'موارد أعلى', 'نسخ احتياطي يومي', 'دعم مميز'], enFeatures: ['Up to 15 websites', 'More resources', 'Daily backups', 'Priority support'] },
 ]
+
