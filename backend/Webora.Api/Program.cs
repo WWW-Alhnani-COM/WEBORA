@@ -407,6 +407,36 @@ app.MapPost("/api/v1/auth/logout", async (SignInManager<IdentityUser> signIn) =>
     return Results.NoContent();
 }).AllowAnonymous();
 
+// Customer order portal. Every query is scoped to the authenticated customer identity.
+var customerApi = app.MapGroup("/api/v1/customer").RequireAuthorization();
+customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "orders" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt).ToListAsync();
+    var owned = records.Where(x => IsOwnedByCustomer(x.Payload, user.Id, user.Email))
+        .Select(x => ToCustomerOrder(x)).ToArray();
+    return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
+});
+customerApi.MapGet("/orders/{id:guid}", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+
+    var record = await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Id == id && x.Resource == "orders" && !x.Archived);
+    if (record is null || !IsOwnedByCustomer(record.Payload, user.Id, user.Email))
+        return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
+    return Results.Ok(new { data = ToCustomerOrder(record, includeDetails: true) });
+});
+
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
     if (!string.Equals(input.Email?.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
@@ -658,6 +688,89 @@ static string? ReadString(string payload, string property)
             ? value.GetString()?.Trim() : null;
     }
     catch (JsonException) { return null; }
+}
+
+static bool IsOwnedByCustomer(string payload, string userId, string? email)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(payload);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return false;
+        if (Matches(root, "customerId", userId) || Matches(root, "userId", userId)
+            || Matches(root, "accountId", userId)) return true;
+        if (!string.IsNullOrWhiteSpace(email)
+            && (Matches(root, "customerEmail", email) || Matches(root, "email", email))) return true;
+        if (TryProperty(root, "customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+        {
+            if (Matches(customer, "id", userId) || (!string.IsNullOrWhiteSpace(email) && Matches(customer, "email", email)))
+                return true;
+        }
+        return false;
+    }
+    catch (JsonException) { return false; }
+}
+
+static bool Matches(JsonElement element, string property, string expected)
+{
+    return TryProperty(element, property, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && string.Equals(value.GetString()?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
+}
+
+static bool TryProperty(JsonElement element, string property, out JsonElement value)
+{
+    foreach (var item in element.EnumerateObject())
+    {
+        if (string.Equals(item.Name, property, StringComparison.OrdinalIgnoreCase))
+        {
+            value = item.Value;
+            return true;
+        }
+    }
+    value = default;
+    return false;
+}
+
+static object ToCustomerOrder(ResourceRecord record, bool includeDetails = false)
+{
+    using var document = JsonDocument.Parse(record.Payload);
+    var root = document.RootElement;
+    JsonElement Get(string key) => TryProperty(root, key, out var value) ? value : default;
+    string? Text(string key) => Get(key).ValueKind == JsonValueKind.String ? Get(key).GetString() : null;
+    decimal? Amount(string key) => Get(key).ValueKind == JsonValueKind.Number && Get(key).TryGetDecimal(out var value) ? value : null;
+    var items = Get("items");
+    object[] safeItems = items.ValueKind == JsonValueKind.Array
+        ? items.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object).Select(item => (object)new
+        {
+            name = TryProperty(item, "name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : "منتج",
+            quantity = TryProperty(item, "quantity", out var quantity) && quantity.TryGetInt32(out var q) ? q : 1,
+            unitPrice = TryProperty(item, "unitPrice", out var unitPrice) && unitPrice.ValueKind == JsonValueKind.Number ? unitPrice.GetDecimal() : (decimal?)null,
+            total = TryProperty(item, "total", out var lineTotal) && lineTotal.ValueKind == JsonValueKind.Number ? lineTotal.GetDecimal() : (decimal?)null
+        }).ToArray()
+        : Array.Empty<object>();
+    var result = new Dictionary<string, object?>
+    {
+        ["id"] = record.Id,
+        ["orderNumber"] = Text("orderNumber") ?? Text("number") ?? record.Id.ToString("N")[..8].ToUpperInvariant(),
+        ["createdAt"] = record.CreatedAt,
+        ["status"] = Text("status") ?? "pending_payment",
+        ["paymentStatus"] = Text("paymentStatus") ?? "pending",
+        ["currency"] = Text("currency") ?? "SAR",
+        ["total"] = Amount("total") ?? Amount("amount"),
+        ["itemsCount"] = items.ValueKind == JsonValueKind.Array ? items.GetArrayLength() : 0,
+        ["items"] = safeItems
+    };
+    if (includeDetails)
+    {
+        result["subtotal"] = Amount("subtotal");
+        result["discount"] = Amount("discount");
+        result["customerName"] = Text("customerName");
+        result["notes"] = Text("notes");
+        result["fulfillmentStatus"] = Text("fulfillmentStatus");
+        result["updatedAt"] = record.UpdatedAt;
+    }
+    return result;
 }
 
 static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resource, JsonElement payload, Guid? currentId)
