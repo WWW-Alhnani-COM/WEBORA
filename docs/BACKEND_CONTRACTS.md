@@ -72,7 +72,7 @@ Quote request payload: `{ name, email, serviceId, budget?, details }`.
     { "id": "storefront", "name": "Template", "price": 249, "qty": 1, "kind": "template" }
   ],
   "currency": "SAR",
-  "successUrl": "https://store.example/checkout?payment=success",
+  "successUrl": "https://store.example/checkout?payment=return&session_id={SESSION_ID}",
   "cancelUrl": "https://store.example/cart?payment=cancelled",
   "locale": "ar"
 }
@@ -94,7 +94,7 @@ The backend must:
 4. Return only the HTTPS hosted checkout URL and opaque session reference.
 5. Verify provider webhooks (signature, event idempotency, amount, currency, order reference).
 6. Mark an order paid only after a verified provider event or server-side status confirmation.
-7. Never accept card numbers, CVV, API secrets, or provider signatures from this frontend.
+7. Never accept card numbers, CVV, API secrets, or provider signatures from this frontend.\n8. Return a status payload such as `{ "status": "paid" | "pending" | "failed" }` only after checking the authoritative order/payment state.
 
 The frontend adapter lives in `src/lib/payments/checkout.ts` and implements `HostedPaymentProvider`. Provider-specific SDKs and secrets belong in the backend, not the browser.
 
