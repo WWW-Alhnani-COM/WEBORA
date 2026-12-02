@@ -36,18 +36,7 @@ public sealed class SeedApprovedCatalogCategories : Migration
             """);
     }
 
-    protected override void Down(MigrationBuilder migrationBuilder)
-    {
-        migrationBuilder.Sql("""
-            DELETE FROM "Records"
-            WHERE "Resource" = 'categories'
-              AND "Payload"->>'slug' IN (
-                'ready-made-templates',
-                'website-design-development',
-                'ecommerce-stores',
-                'systems-platforms',
-                'hosting-domains'
-              );
-            """);
-    }
+    // Intentionally retain category rows on rollback: an administrator may have edited
+    // these approved category records after deployment.
+    protected override void Down(MigrationBuilder migrationBuilder) { }
 }
