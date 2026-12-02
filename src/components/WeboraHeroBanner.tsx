@@ -107,13 +107,15 @@ export function WeboraHeroBanner({ slides, ar, note, onNavigate }: WeboraHeroBan
                 >
                   {slide.primary}<span aria-hidden="true">↗</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate(slide.secondaryTarget)}
-                  className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                >
-                  {slide.secondary}
-                </button>
+                {slide.secondary && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(slide.secondaryTarget)}
+                    className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white transition hover:border-white/40 hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                  >
+                    {slide.secondary}
+                  </button>
+                )}
               </div>
 
               <div className="mt-12 flex items-center gap-3 text-[10px] text-[#a7b19c] sm:mt-14">
