@@ -25,7 +25,7 @@ export function AccountPage() {
             <div><span className="product-category">{t('بوابة العميل','CLIENT PORTAL')}</span><h2>{t('تسجيل الدخول','Sign in')}</h2><p>{t('أدخل بيانات حسابك للمتابعة.','Enter your account details to continue.')}</p></div>
             <label>{t('البريد الإلكتروني','Email address')}<input type="email" autoComplete="email" required value={accountEmail} onChange={event => setAccountEmail(event.target.value)} placeholder="name@example.com" /></label>
             <label>{t('كلمة المرور','Password')}<input type="password" autoComplete="current-password" required minLength={6} placeholder="••••••••" /></label>
-            <button className="account-forgot" type="button">{t('هل نسيت كلمة المرور؟','Forgot password?')}</button>
+            <button className="account-forgot" type="button" onClick={() => navigate('contact')}>{t('هل نسيت كلمة المرور؟','Forgot password?')}</button>
             <button className="button button-dark account-submit" type="submit">{t('الدخول إلى حسابي','Sign in to account')} <span>↗</span></button>
             <p className="account-auth-footnote">{t('ليس لديك حساب؟','New to WEBORA?')} <button type="button" onClick={() => navigate('contact')}>{t('تواصل معنا','Contact us')}</button></p>
           </form>
