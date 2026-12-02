@@ -6,7 +6,21 @@ The administrator workspace at /admin → المحتوى → بنرات الصف
 
 - top: directly below the header, intended for compact promotions (recommended 8:1 or 3:1 desktop aspect ratio).
 - hero: the main homepage hero (recommended 16:9 or 3:1 desktop aspect ratio).
-- inline: between homepage content sections (recommended 3:1 desktop aspect ratio).
+- inline-after-catalog: after featured templates.
+- inline-before-categories: before industry categories.
+- inline-before-hosting: before the hosting callout.
+
+Inline banners are recommended at 3:1 desktop aspect ratio.
+
+## Recommended source image sizes
+
+- Desktop 16:9: 2560 × 1440 px (YouTube-cover proportion, adapted for the WEBORA storefront).
+- Desktop 3:1: 1920 × 640 px.
+- Desktop 8:1: 1920 × 240 px.
+- Mobile 3:4: 900 × 1200 px.
+- Mobile 9:16: 900 × 1600 px.
+
+These are design/export recommendations, not enforced upload dimensions. The rendered aspect ratio is controlled independently for desktop and mobile.
 
 ## Responsive design settings
 
