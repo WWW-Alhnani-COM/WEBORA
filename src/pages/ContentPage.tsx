@@ -92,7 +92,7 @@ const faqs: Array<[string, string, string, string]> = [
 ]
 
 export function ContentPage() {
-  const { page, ar, t, navigate } = useStorefront()
+  const { page, t, navigate } = useStorefront()
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '' })
   const [contactStatus, setContactStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [contactError, setContactError] = useState('')
