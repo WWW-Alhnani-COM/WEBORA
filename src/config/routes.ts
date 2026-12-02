@@ -21,7 +21,7 @@ export type PageRoute = keyof typeof pageRoutes
 const routeEntries = Object.entries(pageRoutes) as [PageRoute, string][]
 
 export function resolvePage(pathname: string): PageRoute {
-  const path = pathname.replace(/\\/+$/, '') || '/'
+  const path = pathname.replace(/\/+$/, '') || '/'
   return routeEntries.find(([, route]) => route === path)?.[0] ?? 'home'
 }
 
