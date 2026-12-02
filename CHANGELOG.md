@@ -78,3 +78,13 @@
 - API base URL remains unset; no backend endpoints, authentication provider, payment gateway, domain registrar, or hosting provider is connected.
 - Existing catalog and plan content remains frontend presentation data pending migration to API-backed repositories.
 - Browser routing, storage, and build validation must be verified by the pull-request build and deployed preview.
+
+
+## Unreleased — Frontend architecture hardening
+
+- Corrected trailing-slash normalization for browser routes and API base URLs.
+- Added direct, shareable template detail paths and restored template selection on browser navigation.
+- Hardened API response parsing and FormData handling for browser and non-browser test environments.
+- Versioned local cart storage with a safe one-time migration path for existing prototype data.
+- Added a centralized proposed API endpoint map and reusable loading/error/empty state component.
+- These endpoint paths are frontend contracts only; they do not imply that backend routes exist or are connected.
