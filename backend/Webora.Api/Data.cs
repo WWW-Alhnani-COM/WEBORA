@@ -68,5 +68,6 @@ public static class RolePermissions
         ["support_agent"] = ["support.read", "customers.read"],
         ["content_editor"] = ["content.read", "catalog.read"]
     };
+    public static bool IsAdminRole(string role) => Map.ContainsKey(role);
     public static string[] For(string role) => Map.TryGetValue(role, out var permissions) ? permissions : [];
 }
