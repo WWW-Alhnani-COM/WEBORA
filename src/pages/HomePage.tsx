@@ -117,7 +117,7 @@ export function HomePage() {
 
   const slides = useMemo<WeboraHeroSlide[]>(() => {
     const source = remoteBanners ?? fallbackBanners
-    return source.map((banner, index) => ({
+    return source.map(banner => ({
       id: banner.id,
       eyebrow: (ar ? banner.eyebrow : banner.eyebrowEn) || banner.eyebrow || '',
       title: (ar ? banner.title : banner.titleEn) || banner.title,
