@@ -9,7 +9,7 @@ type AuthForm = { name: string; email: string; password: string; confirmPassword
 const initialForm: AuthForm = { name: '', email: '', password: '', confirmPassword: '' }
 
 export function AccountPage() {
-  const { page, ar, t, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab, navigate, money } = useStorefront()
+  const { page, ar, t, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab, money } = useStorefront()
   const [mode, setMode] = useState<AuthMode>('login')
   const [form, setForm] = useState<AuthForm>(initialForm)
   const [authLoading, setAuthLoading] = useState(false)
