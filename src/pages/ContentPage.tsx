@@ -36,5 +36,4 @@ export function ContentPage() {
       : <div className="static-content-panel"><p>{t('هذه صفحة هيكلية ضمن الواجهة الأمامية. يجب مراجعة النص القانوني واعتماده قبل الإطلاق الفعلي.','This is a frontend placeholder. Legal copy must be reviewed and approved before production launch.')}</p></div>}
     </section>}
   )
-  )
 }
