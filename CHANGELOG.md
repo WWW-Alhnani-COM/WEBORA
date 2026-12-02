@@ -50,3 +50,13 @@
 - Added explicit positioning, sizing, and layering for the hero image and CSS-generated artwork overlay.
 - Prevented the hero section from retaining an oversized minimum height on small screens.
 - Validation: checked that every literal JSX class used by the storefront has a matching stylesheet selector except the two hero media classes now added; Render production build will validate on deployment.
+
+
+## Unreleased — Complete storefront journeys
+
+- Expanded the template catalog with education, travel, and SaaS categories and added AI automation and WhatsApp assistant services.
+- Added homepage category discovery links and account navigation tabs for overview, orders, downloads, subscriptions, and support.
+- Added monthly/yearly hosting plan selection and a domain-format checker that clearly does not claim live availability.
+- Added a clearly labelled demo coupon flow and updated cart/checkout totals.
+- Added responsive styling for the new category, billing, domain, coupon, and account components.
+- All account, quote, coupon, cart, and checkout interactions remain frontend-only; no real authentication, payment, order persistence, domain registration, or hosting provisioning is claimed.
