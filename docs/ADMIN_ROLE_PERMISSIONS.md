@@ -4,7 +4,7 @@ WEBORA administration is restricted to exactly one configured account:
 
 - Email: `webora@admin.com`
 - Identity role: `super_admin`
-- Configuration: `BOOTSTRAP_ADMIN_EMAIL=webora@admin.com`
+- The approved email is enforced as a fixed application-level identity: `webora@admin.com`
 
 ## Enforcement
 
