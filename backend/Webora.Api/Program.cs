@@ -49,11 +49,11 @@ builder.Services.AddCors(o => o.AddPolicy("storefront", p =>
 {
     if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
-var configuredAdminEmail = builder.Configuration["BOOTSTRAP_ADMIN_EMAIL"]?.Trim();
+var configuredAdminEmail = RolePermissions.SoleAdminEmail;
 builder.Services.AddAuthorization(o =>
 {
     o.AddPolicy("AdminOnly", p => p.RequireAuthenticatedUser()
-        .RequireAssertion(context => RolePermissions.IsSoleAdmin(context.User, configuredAdminEmail)));
+        .RequireAssertion(context => RolePermissions.IsSoleAdmin(context.User)));
     foreach (var permission in new[]
     {
         "catalog.read", "catalog.write", "orders.read", "sales.read", "customers.read",
@@ -159,8 +159,7 @@ using (var scope = app.Services.CreateScope())
 
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {
-    if (string.IsNullOrWhiteSpace(configuredAdminEmail) ||
-        !string.Equals(input.Email?.Trim(), configuredAdminEmail, StringComparison.OrdinalIgnoreCase))
+    if (!string.Equals(input.Email?.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
         return (IResult)Results.Json(new ApiError("INVALID_CREDENTIALS", "بيانات الدخول غير صحيحة."), statusCode: 401);
 
     var user = await users.FindByEmailAsync(configuredAdminEmail);
@@ -290,13 +289,12 @@ app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPassw
     if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.NewPassword))
         return Results.BadRequest(new ApiError("VALIDATION_ERROR", "البريد الإلكتروني وكلمة المرور الجديدة مطلوبان."));
 
-    var user = await users.FindByEmailAsync(input.Email.Trim());
-    if (user is null)
+    if (!string.Equals(input.Email.Trim(), RolePermissions.SoleAdminEmail, StringComparison.OrdinalIgnoreCase))
         return Results.NotFound(new ApiError("ADMIN_NOT_FOUND", "حساب الإدارة غير موجود."));
 
-    var roles = await users.GetRolesAsync(user);
-    if (!roles.Contains("super_admin", StringComparer.OrdinalIgnoreCase))
-        return Results.Forbid();
+    var user = await users.FindByEmailAsync(RolePermissions.SoleAdminEmail);
+    if (user is null || !await users.IsInRoleAsync(user, RolePermissions.SoleAdminRole))
+        return Results.NotFound(new ApiError("ADMIN_NOT_FOUND", "حساب الإدارة غير موجود."));
 
     const string recoveryProvider = "WEBORA.AdminRecovery";
     const string consumedTokenName = "RecoveryTokenConsumed";
