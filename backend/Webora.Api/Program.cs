@@ -312,7 +312,7 @@ app.MapPost("/api/v1/admin/content/banner-images", async (HttpRequest request, C
     {
         data = new { id = image.Id, url = $"/api/v1/content/banner-images/{image.Id}" }
     });
-}).RequireAuthorization("Permission:content.write");
+}).RequireAuthorization("AdminOnly").RequireAuthorization("Permission:content.write");
 
 app.MapGet("/api/v1/content/banner-images/{id:guid}", async (Guid id, AppDbContext db) =>
 {
