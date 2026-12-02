@@ -93,11 +93,14 @@ function App() {
           </div>
           <div className="hero-note"><span className="note-line" />{t.note}</div>
         </div>
-        <div className="hero-art" aria-label="Abstract WEBORA visual">
-          <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
-          <div className="art-core"><span>W</span><i>WEBORA</i></div>
-          <div className="art-label label-top">DIGITAL / 01</div><div className="art-label label-bottom">DESIGN · BUILD · GROW</div>
-          <div className="art-cross cross-one">+</div><div className="art-cross cross-two">+</div>
+        <div className="hero-art" aria-label="WEBORA digital architecture visual">
+          <img className="hero-art-image" src="/images/hero/webora-hero.webp" alt="" aria-hidden="true" />
+          <div className="hero-art-overlay" aria-hidden="true">
+            <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
+            <div className="art-core"><span>W</span><i>WEBORA</i></div>
+            <div className="art-label label-top">DIGITAL / 01</div><div className="art-label label-bottom">DESIGN · BUILD · GROW</div>
+            <div className="art-cross cross-one">+</div><div className="art-cross cross-two">+</div>
+          </div>
         </div>
       </section>
 
