@@ -40,7 +40,7 @@ const nav:{key:Section;label:string;icon:string;group:string}[]=[
 const metrics=[{key:'orders',label:'إجمالي الطلبات',path:'/api/v1/admin/orders?page=1&pageSize=1',icon:'▤'},{key:'customers',label:'العملاء',path:'/api/v1/admin/customers?page=1&pageSize=1',icon:'♙'},{key:'quotes',label:'طلبات التسعير',path:'/api/v1/admin/service-requests?page=1&pageSize=1',icon:'☷'},{key:'subscriptions',label:'الاشتراكات',path:'/api/v1/admin/subscriptions?page=1&pageSize=1',icon:'↻'}]
 function unpack<T>(v:T|Envelope<T>){return v&&typeof v==='object'&&'data'in v?v as Envelope<T>:{data:v as T}}
 function val(v:unknown){if(v===null||v===undefined||v==='')return '—';if(typeof v==='boolean')return v?'نعم':'لا';return typeof v==='object'?JSON.stringify(v):String(v)}
-function title(row:Row){return val(row.name??row.title??row.orderNumber??row.email??row.id)}
+function title(row:Row){return val(row.name??row.title??row.metric??row.orderNumber??row.email??row.id)}
 export function AdminApp(){
  const [section,setSection]=useState<Section>('overview'),[drawer,setDrawer]=useState(false),[admin,setAdmin]=useState<Row|null>(null),[checked,setChecked]=useState(false)
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[authError,setAuthError]=useState('')
