@@ -3,7 +3,7 @@ import { api, getApiBaseUrl } from '../lib/api'
 import './admin.css'
 
 type Row = Record<string, unknown> & { id?: string | number }
-type Section = 'overview'|'orders'|'products'|'categories'|'services'|'quotes'|'customers'|'subscriptions'|'invoices'|'support'|'pages'|'articles'|'promotions'|'payments'|'hostingPlans'|'domains'|'banners'|'navigation'|'roles'|'reports'|'notifications'|'audit|'storeSettings'|'settings'
+type Section = 'overview'|'orders'|'products'|'categories'|'services'|'quotes'|'customers'|'subscriptions'|'invoices'|'support'|'pages'|'articles'|'promotions'|'payments'|'hostingPlans'|'domains'|'banners'|'navigation'|'roles'|'reports'|'notifications'|'audit'|'storeSettings'|'settings'
 type Field = {key:string;label:string;type?:'number'|'textarea'|'select'|'file';required?:boolean;options?:{value:string;label:string}[]}
 type Resource = {title:string;path:string;editable?:boolean;fields?:Field[]}
 type Envelope<T> = {data:T;meta?:{total?:number}}
