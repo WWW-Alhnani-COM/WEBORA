@@ -1,3 +1,17 @@
+## Unreleased — Single WEBORA administrator
+
+- Restricted administrator login and every admin API route to the configured `webora@admin.com` account with the `super_admin` role.
+- Removed specialist-role permission mappings and the role-management API endpoint.
+- Added startup cleanup for legacy specialist roles and any super-admin assignment belonging to a different account; customer/user accounts and business records are retained.
+- Added automated tests for the configured administrator identity, wrong-email denial, legacy-role denial, and wildcard administrator permissions.
+- Documented the required Render environment configuration and operational boundaries.
+
+### Validation
+
+- Automated backend checks will run on this pull request.
+- No production account, password, or database record has been manually changed by this code-editing step.
+- Deployment is pending review, CI, and explicit merge approval.
+
 ## Unreleased — Admin API authorization hardening
 
 - Enforced permission policies on admin resource read endpoints and write operations.
