@@ -94,7 +94,7 @@ function App() {
     <span>© {new Date().getFullYear()} WEBORA</span>
   </footer>
 
-  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, quoteSent, setQuoteSent, submitQuote, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, discount, couponCode, setCouponCode, setCouponApplied, couponApplied, total, setCart, orderPlaced, submitCheckout, setOrderPlaced, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
+  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, quoteSent, setQuoteSent, submitQuote, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, discount, couponCode, setCouponCode, setCouponApplied, couponApplied, total, setCart, orderPlaced, submitCheckout, setOrderPlaced, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
     {header}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
