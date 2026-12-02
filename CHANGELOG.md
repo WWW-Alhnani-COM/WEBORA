@@ -171,3 +171,13 @@
 - Admin endpoints are frontend contracts and must be implemented by the backend before live administration can operate.
 - Configure `VITE_API_BASE_URL` in Render before using the admin workspace.
 - Build validation and browser-level responsive verification are pending the pull-request workflow and preview deployment.
+
+
+## Unreleased — ASP.NET Core backend foundation
+
+- Added a .NET 9 ASP.NET Core API project with PostgreSQL/EF Core and ASP.NET Core Identity.
+- Added secure administrator cookie sign-in/out, role-gated admin routes, login lockout, explicit CORS configuration, and Origin validation.
+- Added contract-based admin list endpoints, editable resource endpoints, store settings, live database aggregates, roles, audit log reads, and audit writes.
+- Added Docker deployment files and environment-variable setup documentation. No credentials or sample business records are committed.
+- The current generic JSONB store is a foundation only; commerce workflows, domain-specific validation, per-permission authorization, and payment integrations remain outstanding.
+- Validation: source reviewed; a local .NET build could not be run because the current execution environment does not have the .NET SDK installed.
