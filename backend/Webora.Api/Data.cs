@@ -73,8 +73,8 @@ public static class RolePermissions
     public static string[] For(string role) => Map.TryGetValue(role, out var permissions) ? permissions : [];
 
     public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
-        principal.Claims
-            .Where(claim => claim.Type == ClaimTypes.Role || claim.Type == "role")
-            .SelectMany(claim => For(claim.Value))
+        Map
+            .Where(role => principal.IsInRole(role.Key))
+            .SelectMany(role => role.Value)
             .Any(granted => granted == "*" || string.Equals(granted, permission, StringComparison.OrdinalIgnoreCase));
 }
