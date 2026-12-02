@@ -1,3 +1,17 @@
+## Unreleased — Admin API authorization hardening
+
+- Enforced permission policies on admin resource read endpoints and write operations.
+- Separated catalog-manager, content-editor, support-agent, sales-manager, and super-admin capabilities.
+- Restricted store settings, role listing, audit logs, and overview reporting to explicit permissions.
+- Added a .NET 10 backend restore/build GitHub Actions workflow.
+- Documented the current role matrix and implementation boundaries in `docs/ADMIN_ROLE_PERMISSIONS.md`.
+
+### Validation
+
+- Frontend checks passed on the pull request.
+- Backend .NET restore/build validation is running; merge remains blocked pending its result.
+- No production deployment has been triggered.
+
 # Changelog
 
 ## Unreleased — foundation
