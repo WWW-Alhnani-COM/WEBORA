@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -228,6 +230,47 @@ admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal acto
     return Results.Ok(new { data = JsonSerializer.Deserialize<JsonElement>(item.Payload) });
 });
 
+
+// One-time administrator password recovery. Disabled unless a high-entropy secret is configured.
+app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPasswordRecovery input, IConfiguration configuration, UserManager<IdentityUser> users) =>
+{
+    var configuredToken = configuration["ADMIN_PASSWORD_RECOVERY_TOKEN"];
+    var suppliedToken = request.Headers["X-WEBORA-Recovery-Token"].ToString();
+    if (string.IsNullOrWhiteSpace(configuredToken) || configuredToken.Length < 32 || string.IsNullOrEmpty(suppliedToken))
+        return Results.NotFound();
+
+    var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredToken));
+    var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(suppliedToken));
+    if (!CryptographicOperations.FixedTimeEquals(expectedHash, suppliedHash))
+        return Results.Unauthorized();
+
+    if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.NewPassword))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "البريد الإلكتروني وكلمة المرور الجديدة مطلوبان."));
+
+    var user = await users.FindByEmailAsync(input.Email.Trim());
+    if (user is null)
+        return Results.NotFound(new ApiError("ADMIN_NOT_FOUND", "حساب الإدارة غير موجود."));
+
+    var roles = await users.GetRolesAsync(user);
+    if (!roles.Contains("super_admin", StringComparer.OrdinalIgnoreCase))
+        return Results.Forbid();
+
+    const string recoveryProvider = "WEBORA.AdminRecovery";
+    const string consumedTokenName = "RecoveryTokenConsumed";
+    if (await users.GetAuthenticationTokenAsync(user, recoveryProvider, consumedTokenName) == "true")
+        return Results.Conflict(new ApiError("RECOVERY_ALREADY_USED", "رمز الاستعادة استُخدم مسبقاً."));
+
+    var resetToken = await users.GeneratePasswordResetTokenAsync(user);
+    var reset = await users.ResetPasswordAsync(user, resetToken, input.NewPassword);
+    if (!reset.Succeeded)
+        return Results.ValidationProblem(reset.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
+
+    var consumed = await users.SetAuthenticationTokenAsync(user, recoveryProvider, consumedTokenName, "true");
+    if (!consumed.Succeeded)
+        return Results.Problem("تم تغيير كلمة المرور، لكن تعذر تسجيل استهلاك رمز الاستعادة. أوقف ADMIN_PASSWORD_RECOVERY_TOKEN فوراً في Render.");
+    return Results.Ok(new { status = "password_reset", message = "تم تحديث كلمة مرور المدير. أزل ADMIN_PASSWORD_RECOVERY_TOKEN من إعدادات Render الآن." });
+}).AllowAnonymous();
+
 app.Run();
 
 static object ToRecord(ResourceRecord record)
@@ -243,5 +286,5 @@ static AuditLog Audit(ClaimsPrincipal actor, string action, string resource, str
     Action = action, Resource = resource, ResourceId = id, CreatedAt = DateTimeOffset.UtcNow
 };
 
-record LoginRequest(string Email, string Password);
+record LoginRequest(string Email, string Password);\nrecord AdminPasswordRecovery(string Email, string NewPassword);
 record ApiError(string Code, string Message);
