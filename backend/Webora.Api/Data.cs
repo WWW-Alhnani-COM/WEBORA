@@ -66,6 +66,7 @@ public static class AdminDto
 public static class RolePermissions
 {
     public const string SoleAdminRole = "super_admin";
+    public const string SoleAdminEmail = "webora@admin.com";
 
     public static bool IsAdminRole(string role) =>
         string.Equals(role, SoleAdminRole, StringComparison.OrdinalIgnoreCase);
@@ -73,10 +74,9 @@ public static class RolePermissions
     public static string[] For(string role) =>
         IsAdminRole(role) ? ["*"] : [];
 
-    public static bool IsSoleAdmin(ClaimsPrincipal principal, string? configuredEmail) =>
-        !string.IsNullOrWhiteSpace(configuredEmail) &&
+    public static bool IsSoleAdmin(ClaimsPrincipal principal) =>
         principal.IsInRole(SoleAdminRole) &&
-        string.Equals(principal.FindFirstValue(ClaimTypes.Email), configuredEmail, StringComparison.OrdinalIgnoreCase);
+        string.Equals(principal.FindFirstValue(ClaimTypes.Email), SoleAdminEmail, StringComparison.OrdinalIgnoreCase);
 
     public static bool HasPermission(ClaimsPrincipal principal, string permission) =>
         principal.IsInRole(SoleAdminRole);
