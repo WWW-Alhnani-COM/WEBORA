@@ -37,7 +37,7 @@ public sealed class SoleAdministratorTests
     }
 
     [Fact]
-    public void MissingConfiguredAdminEmail_DeniesAllAdministration()
+    public void WrongIdentityOrRole_DeniesAdministration()
     {
         Assert.False(RolePermissions.IsSoleAdmin(Principal("someone@example.com", "super_admin")));
         Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "customer")));
@@ -68,7 +68,7 @@ public sealed class SoleAdministratorTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.Email, AdminEmail)],
             authenticationType: "AutomatedTests"));
-        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+        Assert.False(RolePermissions.IsSoleAdmin(principal));
     }
 
     private static ClaimsPrincipal Principal(string email, string role) =>
