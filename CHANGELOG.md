@@ -60,3 +60,21 @@
 - Added a clearly labelled demo coupon flow and updated cart/checkout totals.
 - Added responsive styling for the new category, billing, domain, coupon, and account components.
 - All account, quote, coupon, cart, and checkout interactions remain frontend-only; no real authentication, payment, order persistence, domain registration, or hosting provisioning is claimed.
+
+
+## Unreleased — Frontend architecture foundation
+
+- Added typed API contracts and a centralized fetch client with configurable base URL, optional bearer-token provider, JSON handling, and normalized API errors.
+- Added domain types for digital products, service requests, checkout contacts, customer orders, and subscriptions.
+- Added a central route registry and browser-history navigation for storefront pages.
+- Added customer-facing About, Contact, FAQ, Blog, Privacy, Terms, Licenses, and Refund information routes with clearly marked legal/content placeholders.
+- Persisted the shopping cart locally for continuity between page reloads; no credentials or payment details are stored.
+- Added a safe browser-storage utility and root environment example for future API configuration.
+- Configured the Render static site to rewrite application routes to the SPA entry point.
+- Added architecture and integration notes below.
+
+### Validation and integration boundary
+
+- API base URL remains unset; no backend endpoints, authentication provider, payment gateway, domain registrar, or hosting provider is connected.
+- Existing catalog and plan content remains frontend presentation data pending migration to API-backed repositories.
+- Browser routing, storage, and build validation must be verified by the pull-request build and deployed preview.
