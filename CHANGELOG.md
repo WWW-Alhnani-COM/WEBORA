@@ -1,3 +1,21 @@
+## Unreleased — Database-managed homepage banners and product detail tabs
+
+- Connected the homepage hero carousel to PostgreSQL-backed banner records through the public `GET /api/v1/content/banners` endpoint.
+- Added one-time initialization that migrates the three existing homepage slides into editable banner records, preserving the current storefront content.
+- Expanded the administrator banner manager to create, edit, publish, pause, reorder, schedule, and archive individual slides.
+- Added separate Arabic and English fields for eyebrow text, headline, accent, description, button labels, and footer note; internal CTA destinations are selected from approved storefront routes.
+- Added banner image uploads stored in PostgreSQL, with JPG/PNG/WebP signature validation and a 4 MiB upload limit.
+- Added publication-window filtering so scheduled banners appear only between their optional start and end timestamps.
+- Added an editor preview, banner thumbnails, publication badges, and quick publish/pause actions in the admin list.
+- Removed the extra homepage “قالب يستحق أن تبدأ به” product-highlight section; the existing curated template grid remains.
+- Restyled product information tabs as a responsive segmented control with a clear selected state and dedicated description/specification panel headings.
+
+### Validation and deployment scope
+
+- No payment, order, catalog, or customer data is changed by this feature.
+- Existing homepage slide copy is seeded once into the same database-backed content resource used by the administrator banner manager.
+- Frontend and .NET backend CI checks, plus Render deployment and runtime verification, are pending this pull request.
+
 ## Unreleased — WEBORA Tailwind v4, product components, and refreshed hero
 
 - Added Tailwind CSS v4 through the Vite plugin while keeping the existing storefront stylesheet in the base layer; the migration does not replace the existing global design system or force a site-wide rewrite.
