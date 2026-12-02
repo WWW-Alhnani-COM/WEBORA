@@ -3,7 +3,7 @@ import { TemplateCard } from '../components/catalog/TemplateCard'
 import { pathForPage } from '../config/routes'
 
 export function TemplatesPage() {
-  const { page,ar,t,categories,setCategory,templates,search,setSearch,selectedTemplate,setSelectedTemplate,money,addToCart,visibleTemplates } = useStorefront()
+  const { page,ar,t,categories,category,setCategory,templates,search,setSearch,selectedTemplate,setSelectedTemplate,money,addToCart,visibleTemplates } = useStorefront()
   return (
     page === 'templates' && <section className="page-section"><div className="page-heading"><div className="eyebrow"><span />{t('المكتبة الرقمية','DIGITAL LIBRARY')}</div><h1>{t('قوالب جاهزة لمشاريعك','Ready-made templates')}</h1><p>{t('اختر نقطة انطلاق مناسبة، وخصصها لتناسب علامتك التجارية.','Choose a starting point and customize it for your brand.')}</p></div>
       <div className="catalog-toolbar"><div className="category-chips">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{ar ? item : item === 'الكل' ? 'All' : templates.find(tpl => tpl.category === item)?.categoryEn}</button>)}</div><input value={search} onChange={event => setSearch(event.target.value)} placeholder={t('ابحث عن قالب...','Search templates...')} aria-label={t('بحث القوالب','Search templates')} /></div>
