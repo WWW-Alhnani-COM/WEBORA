@@ -44,3 +44,9 @@
 - Kept the newer catalog, service, hosting, account, cart, and checkout styles layered after the global stylesheet instead of replacing it.
 - Preserved the WEBORA hero image and CSS geometry overlay styles.
 - Validation: source-level stylesheet review completed; production build and visual browser verification remain pending.
+
+## Unreleased — Hero and responsive styling correction
+
+- Added explicit positioning, sizing, and layering for the hero image and CSS-generated artwork overlay.
+- Prevented the hero section from retaining an oversized minimum height on small screens.
+- Validation: checked that every literal JSX class used by the storefront has a matching stylesheet selector except the two hero media classes now added; Render production build will validate on deployment.
