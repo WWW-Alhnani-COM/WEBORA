@@ -1,3 +1,17 @@
+## Unreleased — Product and category catalog
+
+- Added public category listing and product list/detail endpoints backed by PostgreSQL records.
+- Added server-side catalog validation for required names, unique URL slugs, positive SAR prices, valid category references, and non-negative stock quantities.
+- Restricted public catalog responses to active/published products and categories; archived and draft records remain private.
+- Improved admin product/category forms with status selection, category dropdown, image URL, stock quantity, featured flag, and English category names.
+- Connected the storefront template catalog to live API data; no local sample products are displayed when the database is empty.
+- Documented catalog endpoint behavior and the current image URL-only limitation.
+
+### Validation
+
+- GitHub pull-request CI and Render deployment validation pending.
+- No product or category records were inserted into production.
+
 ## Unreleased — Single WEBORA administrator
 
 - Restricted administrator login and every admin API route to the configured `webora@admin.com` account with the `super_admin` role.

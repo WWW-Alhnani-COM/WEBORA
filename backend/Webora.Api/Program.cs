@@ -106,6 +106,67 @@ app.MapGet("/health/ready", async (AppDbContext db, ILogger<Program> logger, Can
 });
 app.MapGet("/", () => Results.Ok(new { service = "WEBORA API", version = "v1", status = "ready" }));
 
+app.MapGet("/api/v1/catalog/categories", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "categories" && !x.Archived)
+        .OrderBy(x => x.CreatedAt).ToListAsync();
+    var visible = records.Where(x => IsPublished(x.Payload)).Select(ToRecord).ToArray();
+    return Results.Ok(new { data = visible });
+});
+
+app.MapGet("/api/v1/catalog/products", async (HttpRequest request, AppDbContext db) =>
+{
+    var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
+    var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 24, 1, 100);
+    var search = request.Query["search"].ToString().Trim();
+    var categoryId = request.Query["categoryId"].ToString();
+    var categories = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "categories" && !x.Archived).ToListAsync();
+    var publishedCategories = categories.Where(x => IsPublished(x.Payload)).ToList();
+    var categoryNames = publishedCategories.ToDictionary(x => x.Id.ToString(), x => ReadString(x.Payload, "name"));
+    var categoryEnglishNames = publishedCategories.ToDictionary(x => x.Id.ToString(), x => ReadString(x.Payload, "nameEn"));
+    var products = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "products" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt).ToListAsync();
+    var visible = products.Where(x => IsPublished(x.Payload)
+        && categoryNames.ContainsKey(ReadString(x.Payload, "categoryId") ?? "")
+        && (string.IsNullOrWhiteSpace(categoryId) || ReadString(x.Payload, "categoryId") == categoryId)
+        && (string.IsNullOrWhiteSpace(search)
+            || (ReadString(x.Payload, "name") ?? "").Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (ReadString(x.Payload, "description") ?? "").Contains(search, StringComparison.OrdinalIgnoreCase)))
+        .ToList();
+    var data = visible.Skip((page - 1) * size).Take(size).Select(x =>
+    {
+        var row = (Dictionary<string, object?>)ToRecord(x);
+        var categoryKey = ReadString(x.Payload, "categoryId")!;
+        row["categoryName"] = categoryNames[categoryKey];
+        row["categoryNameEn"] = categoryEnglishNames[categoryKey];
+        return row;
+    }).ToArray();
+    return Results.Ok(new { data, meta = new { page, pageSize = size, total = visible.Count } });
+});
+
+app.MapGet("/api/v1/catalog/products/{slug}", async (string slug, AppDbContext db) =>
+{
+    var products = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "products" && !x.Archived).ToListAsync();
+    var product = products.FirstOrDefault(x =>
+        string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)
+        && IsPublished(x.Payload));
+    if (product is null) return Results.NotFound(new ApiError("NOT_FOUND", "المنتج غير موجود أو غير منشور."));
+    var categoryId = ReadString(product.Payload, "categoryId");
+    var category = Guid.TryParse(categoryId, out var categoryGuid) ? await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Resource == "categories" && x.Id == categoryGuid && !x.Archived) : null;
+    if (category is null || !IsPublished(category.Payload))
+        return Results.NotFound(new ApiError("NOT_FOUND", "المنتج غير متاح حالياً."));
+    var row = (Dictionary<string, object?>)ToRecord(product);
+    row["categoryName"] = ReadString(category.Payload, "name");
+    row["categoryNameEn"] = ReadString(category.Payload, "nameEn");
+    return Results.Ok(new { data = row });
+});
+
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -212,6 +273,8 @@ foreach (var resource in resources.Keys)
         admin.MapPost("/" + route, async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
         {
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
+            var validationError = await ValidateCatalogPayload(db, route, payload, null);
+            if (validationError is not null) return Results.BadRequest(new ApiError("VALIDATION_ERROR", validationError));
             var record = new ResourceRecord { Resource = route, Payload = payload.GetRawText() };
             db.Records.Add(record);
             db.AuditLogs.Add(Audit(actor, "create", route, record.Id.ToString()));
@@ -224,6 +287,8 @@ foreach (var resource in resources.Keys)
             var record = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == route && !x.Archived);
             if (record is null) return Results.NotFound(new ApiError("NOT_FOUND", "السجل غير موجود."));
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
+            var validationError = await ValidateCatalogPayload(db, route, payload, id);
+            if (validationError is not null) return Results.BadRequest(new ApiError("VALIDATION_ERROR", validationError));
             record.Payload = payload.GetRawText(); record.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditLogs.Add(Audit(actor, "update", route, id.ToString()));
             await db.SaveChangesAsync();
@@ -313,6 +378,61 @@ app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPassw
 }).AllowAnonymous();
 
 app.Run();
+
+
+static bool IsPublished(string payload)
+{
+    var status = ReadString(payload, "status");
+    return string.Equals(status, "published", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(status, "active", StringComparison.OrdinalIgnoreCase);
+}
+
+static string? ReadString(string payload, string property)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()?.Trim() : null;
+    }
+    catch (JsonException) { return null; }
+}
+
+static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resource, JsonElement payload, Guid? currentId)
+{
+    if (resource is not ("products" or "categories")) return null;
+    var name = payload.TryGetProperty("name", out var nameValue) && nameValue.ValueKind == JsonValueKind.String
+        ? nameValue.GetString()?.Trim() : null;
+    var slug = payload.TryGetProperty("slug", out var slugValue) && slugValue.ValueKind == JsonValueKind.String
+        ? slugValue.GetString()?.Trim().ToLowerInvariant() : null;
+    if (string.IsNullOrWhiteSpace(name)) return "اسم السجل مطلوب.";
+    if (string.IsNullOrWhiteSpace(slug) || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+        return "الرابط المختصر مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
+
+    var existing = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
+        .ToListAsync();
+    if (existing.Any(x => string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)))
+        return "الرابط المختصر مستخدم مسبقاً.";
+
+    if (resource == "products")
+    {
+        if (!payload.TryGetProperty("price", out var price) || price.ValueKind != JsonValueKind.Number
+            || !price.TryGetDecimal(out var amount) || amount <= 0)
+            return "سعر المنتج يجب أن يكون رقماً أكبر من صفر.";
+        var categoryId = payload.TryGetProperty("categoryId", out var categoryValue) && categoryValue.ValueKind == JsonValueKind.String
+            ? categoryValue.GetString() : null;
+        if (!Guid.TryParse(categoryId, out var categoryGuid))
+            return "يجب اختيار تصنيف صالح للمنتج.";
+        var category = await db.Records.AsNoTracking().FirstOrDefaultAsync(x =>
+            x.Id == categoryGuid && x.Resource == "categories" && !x.Archived);
+        if (category is null) return "التصنيف المحدد غير موجود.";
+        if (payload.TryGetProperty("stockQuantity", out var stock) && stock.ValueKind != JsonValueKind.Null
+            && (stock.ValueKind != JsonValueKind.Number || !stock.TryGetInt32(out var quantity) || quantity < 0))
+            return "الكمية المتاحة يجب أن تكون صفراً أو رقماً صحيحاً موجباً.";
+    }
+    return null;
+}
 
 static object ToRecord(ResourceRecord record)
 {

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
-import { categories, hostingPlans, services, templates, type CartLine, type Template } from './data/catalog'
+import { hostingPlans, services, type CartLine, type Template } from './data/catalog'
 import { StorefrontProvider } from './state/StorefrontContext'
+import { api, getApiBaseUrl } from './lib/api'
 import { HomePage } from './pages/HomePage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { ServicesPage } from './pages/ServicesPage'
@@ -19,7 +20,9 @@ function App() {
   const [language, setLanguage] = useState<Language>('ar')
   const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
   const [category, setCategory] = useState('الكل')
-  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(() => { const id = resolveTemplateId(window.location.pathname); return templates.find(item => item.id === id) ?? null })
+  const [templates, setTemplates] = useState<Template[]>([])
+  const [categories, setCategories] = useState<string[]>(['الكل'])
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
   const [notice, setNotice] = useState('')
   const [accountEmail, setAccountEmail] = useState('')
@@ -32,11 +35,57 @@ function App() {
   const [accountTab, setAccountTab] = useState<'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
+
+  useEffect(() => {
+    if (!getApiBaseUrl()) {
+      setTemplates([])
+      setCategories(['الكل'])
+      return
+    }
+    let cancelled = false
+    type CatalogCategory = { id: string; name: string; nameEn?: string }
+    type CatalogProduct = { id: string; slug: string; name: string; description?: string; descriptionEn?: string; price: number; categoryId: string; categoryName?: string; categoryNameEn?: string; featured?: boolean; stack?: string }
+    void Promise.all([
+      api.get<{ data: CatalogCategory[] }>('/api/v1/catalog/categories'),
+      api.get<{ data: CatalogProduct[]; meta?: { total?: number } }>('/api/v1/catalog/products?page=1&pageSize=100'),
+    ]).then(([categoryResponse, productResponse]) => {
+      if (cancelled) return
+      const categoryRows = categoryResponse.data.data ?? []
+      const productRows = productResponse.data.data ?? []
+      const categoryNames = new Map(categoryRows.map(item => [item.id, item.name]))
+      setCategories(['الكل', ...categoryRows.map(item => item.name)])
+      setTemplates(productRows.map(item => {
+        const categoryName = item.categoryName ?? categoryNames.get(item.categoryId) ?? ''
+        return {
+          id: item.slug,
+          name: item.name,
+          category: categoryName,
+          categoryEn: item.categoryNameEn ?? categoryName,
+          description: item.description ?? '',
+          descriptionEn: item.descriptionEn ?? item.description ?? '',
+          price: Number(item.price),
+          badge: item.featured ? 'مميز' : undefined,
+          stack: item.stack ?? 'قالب رقمي',
+        }
+      }).filter(item => item.id && item.name && Number.isFinite(item.price)))
+    }).catch(() => {
+      if (!cancelled) {
+        setTemplates([])
+        setCategories(['الكل'])
+      }
+    })
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => {
+    const id = resolveTemplateId(window.location.pathname)
+    if (id) setSelectedTemplate(templates.find(item => item.id === id) ?? null)
+  }, [templates])
+
   useEffect(() => {
     const handlePopState = () => { const pathname = window.location.pathname; const templateId = resolveTemplateId(pathname); setPage(resolvePage(pathname)); setSelectedTemplate(templates.find(item => item.id === templateId) ?? null); setNotice(''); setMobileMenuOpen(false) }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  }, [templates])
   useEffect(() => {
     if (!mobileMenuOpen) return
     const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false) }
