@@ -306,7 +306,7 @@ using (var scope = app.Services.CreateScope())
 
 // Customer identity endpoints. Customer accounts are always assigned the customer role;
 // the reserved administrator identity can never be registered or used through these routes.
-app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, AppDbContext db) =>
 {
     var name = input.Name?.Trim();
     var email = input.Email?.Trim();
@@ -348,25 +348,21 @@ app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserM
 
     // Persist an administrator notification for each newly registered customer.
     // Notifications use the existing PostgreSQL Records JSONB store.
-    await using (var notificationScope = app.Services.CreateAsyncScope())
+    db.Records.Add(new ResourceRecord
     {
-        var notificationDb = notificationScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        notificationDb.Records.Add(new ResourceRecord
+        Resource = "notifications",
+        Payload = JsonSerializer.Serialize(new
         {
-            Resource = "notifications",
-            Payload = JsonSerializer.Serialize(new
-            {
-                title = "عميل جديد",
-                message = $"تم إنشاء حساب عميل جديد: {email}",
-                type = "customer_registered",
-                relatedResource = "customers",
-                relatedId = user.Id,
-                isRead = false,
-                createdAt = DateTimeOffset.UtcNow
-            })
-        });
-        await notificationDb.SaveChangesAsync();
-    }
+            title = "عميل جديد",
+            message = $"تم إنشاء حساب عميل جديد: {email}",
+            type = "customer_registered",
+            relatedResource = "customers",
+            relatedId = user.Id,
+            isRead = false,
+            createdAt = DateTimeOffset.UtcNow
+        })
+    });
+    await db.SaveChangesAsync();
     await signIn.SignInAsync(user, isPersistent: false);
     return Results.Created("/api/v1/auth/me", new
     {
@@ -512,7 +508,7 @@ admin.MapGet("/reports/summary", async (AppDbContext db) =>
     var records = await db.Records.AsNoTracking()
         .Where(x => !x.Archived && reportResources.Contains(x.Resource))
         .ToListAsync();
-    var rows = reportResources.Select(resource => new
+    var rows = reportResources.Select(resource => (object)new
     {
         metric = resource,
         value = records.Count(x => x.Resource == resource)
@@ -534,7 +530,7 @@ admin.MapGet("/reports/summary", async (AppDbContext db) =>
         }
         catch (JsonException) { }
     }
-    rows.Add(new { metric = "confirmed-payment-total", value = (object)paidRevenue });
+    rows.Add(new { metric = "confirmed-payment-total", value = paidRevenue });
     return Results.Ok(new { data = rows, meta = new { total = rows.Count, generatedAt = DateTimeOffset.UtcNow } });
 }).RequireAuthorization("Permission:reports.read");
 
@@ -546,7 +542,7 @@ admin.MapPost("/notifications/{id:guid}/read", async (Guid id, AppDbContext db, 
     {
         using var document = JsonDocument.Parse(notification.Payload);
         var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(notification.Payload) ?? new();
-        payload["isRead"] = JsonDocument.Parse("true").RootElement.Clone();
+        payload["isRead"] = JsonSerializer.SerializeToElement(true);
         notification.Payload = JsonSerializer.Serialize(payload);
         notification.UpdatedAt = DateTimeOffset.UtcNow;
         db.AuditLogs.Add(Audit(actor, "mark-read", "notifications", id.ToString()));
