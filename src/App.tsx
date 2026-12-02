@@ -85,7 +85,7 @@ function App() {
     const handlePopState = () => { const pathname = window.location.pathname; const templateId = resolveTemplateId(pathname); setPage(resolvePage(pathname)); setSelectedTemplate(templates.find(item => item.id === templateId) ?? null); setNotice(''); setMobileMenuOpen(false) }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  }, [templates])
   useEffect(() => {
     if (!mobileMenuOpen) return
     const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false) }
