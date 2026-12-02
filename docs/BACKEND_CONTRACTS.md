@@ -1,6 +1,6 @@
 # WEBORA — Backend Integration Contracts
 
-This document is the implementation hand-off for the future backend. All paths below are proposed REST contracts; the frontend does not imply that these services are already deployed.
+This document describes the backend integration boundary. The product/category catalog endpoints listed below are implemented in the current ASP.NET Core API; other endpoints remain proposed until explicitly implemented.
 
 ## General conventions
 
@@ -33,14 +33,29 @@ This document is the implementation hand-off for the future backend. All paths b
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/v1/catalog/categories` | Published categories |
-| GET | `/api/v1/catalog/products` | Search/filter published templates |
-| GET | `/api/v1/catalog/products/:slug` | Product details |
+| GET | `/api/v1/catalog/categories` | Published categories (implemented) |
+| GET | `/api/v1/catalog/products` | Paginated search/filter of published products (implemented) |
+| GET | `/api/v1/catalog/products/:slug` | Published product details by slug (implemented) |
+| GET/POST/PATCH/DELETE | `/api/v1/admin/categories` | Admin category management (implemented through the admin resource API) |
+| GET/POST/PATCH/DELETE | `/api/v1/admin/products` | Admin product management (implemented through the admin resource API) |
 | GET | `/api/v1/services` | Service catalog |
 | POST | `/api/v1/service-requests` | Submit a quote request |
 | POST | `/api/v1/contact-messages` | Submit a public contact message |
 
 Quote request payload: `{ name, email, serviceId, budget?, details }`.
+
+### Product and category catalog rules
+
+- Products and categories are persisted in PostgreSQL through the existing resource-record store; no sample catalog records are seeded.
+- Admin create/update validates required names, unique lowercase URL slugs, positive SAR product prices, a valid category reference, and non-negative whole-number stock quantities.
+- Products are returned publicly only when their status is `active` or `published`, their category is also active/published, and the record is not archived.
+- Categories are returned publicly only when their status is `active` or `published`.
+- Product list responses include the related category name and English category name when supplied.
+- Admin forms expose category selection from existing category records, draft/published state, image URL, price, stock quantity, and featured state.
+- Image upload/storage is not included in this phase; `imageUrl` is a URL field only.
+- The storefront template catalog now reads products/categories from the live API. An empty database therefore displays an empty catalog rather than local demonstration products.
+
+
 
 ## Hosting and domains
 
