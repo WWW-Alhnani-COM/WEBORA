@@ -90,3 +90,16 @@ The API base URL is intentionally blank until a backend is designed. Authenticat
 2. Leave `VITE_API_BASE_URL` empty while the backend is not available.
 3. Run `npm install` and `npm run dev`.
 4. Run `npm run build` before submitting changes.
+
+
+## Frontend module map
+
+- `src/App.tsx` composes the storefront shell and page journeys.
+- `src/data/catalog.ts` contains presentation-only catalog, service, and hosting-plan definitions.
+- `src/types/` contains shared domain and storefront contracts.
+- `src/config/routes.ts` owns canonical page paths and template detail URL parsing.
+- `src/lib/api/` contains the typed API client and proposed versioned endpoint map.
+- `src/components/feedback/AsyncState.tsx` provides reusable loading, error, and empty states for API-backed screens.
+- `src/lib/storage.ts` persists non-sensitive prototype state using versioned local storage envelopes.
+
+The endpoint map is a proposed frontend/backend contract. Confirm and version the API specification before implementing backend routes.
