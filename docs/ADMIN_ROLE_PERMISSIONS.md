@@ -1,27 +1,27 @@
-# WEBORA administrator role permissions
+# WEBORA single administrator access model
 
-The backend enforces authorization on the API. Hiding a menu item in the frontend is not an access-control boundary.
+WEBORA administration is restricted to exactly one configured account:
 
-## Roles
+- Email: `webora@admin.com`
+- Identity role: `super_admin`
+- Configuration: `BOOTSTRAP_ADMIN_EMAIL=webora@admin.com`
 
-| Role | Read access | Write access |
-|---|---|---|
-| `super_admin` | All resources | All administrative operations |
-| `catalog_manager` | Catalog | Catalog resources (products, categories, services, promotions, hosting plans) |
-| `sales_manager` | Orders, sales, customers | No write routes are currently granted |
-| `support_agent` | Support tickets, customers | Support write permission is defined; ticket mutation routes are not implemented yet |
-| `content_editor` | Content | Content resources (pages, articles, banners, navigation) |
+## Enforcement
 
-## Restricted administrative endpoints
+- Login rejects every email except the configured administrator email.
+- The authenticated admin API group requires both the configured email claim and the `super_admin` role.
+- Every administrative permission is granted to this sole account; no specialist or secondary administrator roles are supported.
+- If `BOOTSTRAP_ADMIN_EMAIL` is missing, admin API access is denied.
+- At startup, legacy specialist roles are removed and their memberships revoked. Any `super_admin` assignment on another account is also revoked. User accounts and customer data are not deleted.
+- The bootstrap password is used only to create the configured administrator if that account does not already exist. Existing credentials are not reset or overwritten.
 
-- `GET /api/v1/admin/overview`: `reports.read` (currently super admin only).
-- `GET /api/v1/admin/roles`: `roles.manage` (super admin only).
-- `GET /api/v1/admin/audit-logs`: `audit.read` (super admin only).
-- `GET /api/v1/admin/settings/store`: `settings.read` (super admin only).
-- `PUT /api/v1/admin/settings/store`: `settings.write` (super admin only).
+## Operational requirements
 
-Every route remains inside the authenticated `AdminOnly` route group and additionally requires its specific permission policy.
+1. Keep `BOOTSTRAP_ADMIN_EMAIL` set to `webora@admin.com` in Render.
+2. Keep `BOOTSTRAP_ADMIN_PASSWORD` configured only if needed for first-time creation; do not rotate an existing password through this setting.
+3. Do not create additional admin users or assign the `super_admin` role to another account.
+4. The role-management API is not exposed.
 
-## Important implementation boundary
+## Scope boundary
 
-The current resource API stores JSON payloads in a generic record table. These role policies protect access to the existing administrative endpoints; they do not mean that checkout, payment processing, customer accounts, subscriptions, or digital delivery are implemented.
+This change secures access to the existing admin API. It does not mean all commerce operations, checkout, payment processing, customer accounts, subscriptions, or digital delivery have been implemented.
