@@ -1,5 +1,20 @@
 ## Unreleased — Database-backed notifications and reports
 
+## Unreleased — Customer order account portal
+
+- Added authenticated customer endpoints to list only the signed-in customer's orders and retrieve an individual order's details.
+- Enforced customer-role checks and order ownership matching by customerId/userId/accountId or an exact customer email association; unrelated and unlinked orders are never returned.
+- Connected the customer account overview and My Orders tab to live PostgreSQL-backed API responses.
+- Added order detail views with order number, date, items, quantities, totals, payment state, fulfillment status, and a visual order-progress timeline.
+- Added responsive loading, empty, refresh, and error states in Arabic and English.
+- Added a documented order ownership contract: future order creation must persist the authenticated customer's Identity user ID in customerId.
+- This change does not create orders or implement checkout/payment; orders appear only when existing order records are explicitly associated with the signed-in customer.
+
+### Validation
+- GitHub Actions frontend/backend/container checks are expected on the pull request.
+- Live API and browser-flow verification remain pending CI and deployment.
+
+
 - Added administrator notifications stored in PostgreSQL through the existing Records JSONB resource store.
 - Automatically creates an administrator notification when a customer account is registered.
 - Added a protected notifications feed and an action to mark notifications as read, with audit logging.
