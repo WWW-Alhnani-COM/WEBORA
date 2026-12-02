@@ -127,3 +127,13 @@
 - Replaced the accidentally embedded literal `\\n` sequence in the homepage carousel effect with a valid line break.
 - Restored the intended reduced-motion guard followed by the carousel interval setup and cleanup.
 - Validation: TypeScript and Vite production build are being run through the repository pull-request workflow.
+
+
+## Unreleased — Responsive customer account layout
+
+- Refined the complete customer account experience for narrow phones, larger phones, tablets, laptops, and desktop widths.
+- Added tablet layout transitions, horizontally scrollable account navigation, and responsive sign-in panel stacking.
+- Hardened account content against long email addresses, wrapping text, constrained controls, and narrow viewport overflow.
+- Improved small-screen spacing and card layouts while preserving Arabic RTL, English LTR, and the existing visual identity.
+- Added reduced-motion handling for account-page transitions and animations.
+- Validation: GitHub pull-request workflow will run the TypeScript and production build; viewport-level visual verification remains to be performed after deployment.

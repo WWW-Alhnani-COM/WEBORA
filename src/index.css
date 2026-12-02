@@ -174,3 +174,107 @@
 .account-support-card .account-empty-icon{margin-bottom:18px}
 @media(max-width:850px){.account-auth-aside{padding:40px 30px}.account-auth-form{padding:38px 30px}.account-workspace{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:650px){.account-page-heading{align-items:flex-start;flex-direction:column;margin-bottom:24px}.account-auth-layout{grid-template-columns:1fr}.account-auth-aside{padding:27px 24px}.account-auth-mark{font-size:42px;margin-bottom:20px}.account-auth-aside h2{font-size:25px;margin:10px 0}.account-auth-aside p{margin:0}.account-auth-benefits{grid-template-columns:1fr;gap:8px;margin-top:14px}.account-auth-form{padding:28px 22px}.account-workspace{grid-template-columns:1fr;gap:13px}.account-sidebar{position:static;padding:13px}.account-profile{padding-bottom:12px}.account-sidebar-nav{display:flex;overflow-x:auto;padding:10px 0 4px;gap:5px}.account-sidebar-nav button{width:auto;flex:0 0 auto;padding:10px 12px;white-space:nowrap}.account-nav-arrow,.account-sidebar-help{display:none}.account-main-heading h2{font-size:21px}.account-stat-grid{grid-template-columns:1fr;gap:8px}.account-stat-grid article{min-height:85px;display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:10px;padding:13px}.account-stat-icon{grid-row:span 2}.account-stat-grid strong{margin:0;font-size:21px}.account-stat-grid article>span:last-child{font-size:10px}.account-content-card{padding:17px}.account-empty{padding:30px 5px 15px}}
+
+
+/* WEBORA account workspace — comprehensive responsive refinement */
+.account-page,
+.account-page * { min-width: 0; }
+.account-page { width: 100%; }
+.account-page-heading > div,
+.account-main-heading > div,
+.account-card-heading > div { min-width: 0; }
+.account-page-heading h1,
+.account-auth-aside h2,
+.account-main-heading h2,
+.account-card-heading h3,
+.account-empty h3 { overflow-wrap: anywhere; }
+.account-auth-layout { width: 100%; }
+.account-auth-aside,
+.account-auth-form { min-width: 0; }
+.account-auth-form label,
+.account-auth-form input { min-width: 0; width: 100%; }
+.account-workspace { width: 100%; }
+.account-sidebar,
+.account-main,
+.account-content-card { min-width: 0; max-width: 100%; }
+.account-profile strong { overflow-wrap: anywhere; word-break: break-word; }
+.account-sidebar-nav { min-width: 0; }
+.account-sidebar-nav button { min-width: 0; }
+.account-stat-grid article { min-width: 0; }
+.account-stat-grid article > span:last-child { overflow-wrap: anywhere; }
+.account-card-heading { min-width: 0; flex-wrap: wrap; }
+.account-empty,
+.account-support-card { min-width: 0; overflow-wrap: anywhere; }
+.account-empty .button,
+.account-support-card .button { max-width: 100%; white-space: normal; text-align: center; }
+
+@media (max-width: 760px) {
+  .account-workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .account-sidebar { position: static; top: auto; width: 100%; }
+  .account-sidebar-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    padding: 12px 0 5px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .account-sidebar-nav button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+  .account-main { width: 100%; }
+  .account-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .account-stat-grid article { min-height: 112px; }
+}
+
+@media (max-width: 720px) {
+  .account-auth-layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .account-auth-aside { padding: 30px clamp(20px, 6vw, 38px); }
+  .account-auth-mark { margin-bottom: 18px; }
+  .account-auth-aside h2 { max-width: 560px; }
+  .account-auth-aside p { max-width: 560px; }
+  .account-auth-benefits { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px 15px; margin-top: 15px; }
+  .account-auth-form { width: 100%; max-width: 560px; margin-inline: auto; padding: 34px clamp(20px, 6vw, 38px); }
+}
+
+@media (max-width: 480px) {
+  .account-page { padding-inline: 16px; }
+  .account-page-heading { gap: 14px; }
+  .account-page-heading h1 { font-size: clamp(27px, 8vw, 34px); letter-spacing: -.8px; }
+  .account-page-heading p { max-width: 100%; }
+  .account-signout { max-width: 100%; }
+  .account-sidebar { padding: 11px; }
+  .account-profile { gap: 9px; }
+  .account-profile strong { font-size: 10px; }
+  .account-sidebar-nav { margin-inline: -2px; }
+  .account-sidebar-nav button { padding: 10px 11px; font-size: 10px; }
+  .account-main-heading { align-items: flex-start; flex-wrap: wrap; }
+  .account-status { flex: 0 0 auto; }
+  .account-stat-grid { grid-template-columns: minmax(0, 1fr); }
+  .account-stat-grid article { min-height: 76px; }
+  .account-content-card { padding: 15px; }
+  .account-card-heading { align-items: flex-start; }
+  .account-card-heading > button { padding: 5px 0; }
+  .account-empty { padding-inline: 2px; }
+  .account-support-card { padding: 34px 17px; }
+  .account-auth-form { padding: 27px 18px; }
+  .account-auth-aside { padding: 25px 19px; }
+  .account-auth-benefits { grid-template-columns: minmax(0, 1fr); }
+  .account-auth-footnote { line-height: 1.9; }
+}
+
+@media (max-width: 360px) {
+  .account-page { padding-inline: 12px; }
+  .account-page-heading h1 { font-size: 26px; }
+  .account-main-heading h2 { font-size: 19px; }
+  .account-sidebar-nav button { padding-inline: 9px; }
+  .account-content-card { padding: 12px; }
+  .account-auth-form { padding-inline: 15px; }
+  .account-auth-aside { padding-inline: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-page *,
+  .account-page *::before,
+  .account-page *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
