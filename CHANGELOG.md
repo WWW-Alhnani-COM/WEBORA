@@ -95,3 +95,6 @@
 - Moved storefront template, category, service, and hosting-plan definitions into `src/data/catalog.ts`.
 - Moved cart and template view models into shared TypeScript contracts.
 - Kept page presentation data separate from the API client so it can be replaced by API-backed repositories later.
+
+- Extracted catalog presentation data and shared storefront types into dedicated modules.
+- Added a pull-request build workflow that installs dependencies and runs the TypeScript/Vite production build.
