@@ -32,19 +32,20 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   const { body, token, headers: suppliedHeaders, ...requestOptions } = options
   const headers = new Headers(suppliedHeaders)
-  if (body !== undefined && !(typeof FormData !== 'undefined' && body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !isFormData) headers.set('Content-Type', 'application/json')
   headers.set('Accept', 'application/json')
 
   const accessToken = token ?? await accessTokenProvider?.()
-  if (accessToken) headers.set('Authorization', \`Bearer \${accessToken}\`)
+  if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken)
 
-  const normalizedPath = path.startsWith('/') ? path : \`/\${path}\`
+  const normalizedPath = path.startsWith('/') ? path : '/' + path
   let response: Response
   try {
-    response = await fetch(\`\${API_BASE_URL}\${normalizedPath}\`, {
+    response = await fetch(API_BASE_URL + normalizedPath, {
       ...requestOptions,
       headers,
-      body: body === undefined ? undefined : typeof FormData !== 'undefined' && body instanceof FormData ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body as FormData : JSON.stringify(body),
       credentials: requestOptions.credentials ?? 'include',
     })
   } catch (error) {
