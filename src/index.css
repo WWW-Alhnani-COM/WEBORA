@@ -63,3 +63,8 @@
 .static-faq-item:first-child{padding-top:0}
 .static-faq-item:last-child{border-bottom:0;padding-bottom:0}
 @media(max-width:650px){.footer-nav{gap:8px 12px}.static-content-panel{padding:20px}.static-content-panel .button{display:inline-flex}}
+
+
+/* Reusable asynchronous content states */
+.async-state{padding:22px;border:1px solid #e7e9e2;background:#fafbf8;color:#62675e;font-size:13px}
+.async-state-error{border-color:#e7caca;background:#fffafa;color:#9b3e3e}
