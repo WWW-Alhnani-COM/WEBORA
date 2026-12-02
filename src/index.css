@@ -357,3 +357,15 @@
   .payment-method-card{gap:10px;padding:12px}
   .payment-method-icon{width:36px;height:36px;flex:0 0 36px}
 }
+
+.blog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.blog-card{padding:24px;display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.blog-card h2{font-size:19px;line-height:1.6;margin:14px 0 10px}
+.blog-card p{font-size:13px;line-height:2;color:var(--muted);margin:0 0 18px;flex:1}
+.blog-card .text-link{margin-top:auto}
+.payment-result{max-width:680px;margin:0 auto;padding:clamp(24px,5vw,48px);text-align:center;background:#fff;border:1px solid var(--line);border-radius:8px}
+.payment-result-mark{width:54px;height:54px;display:grid;place-items:center;margin:0 auto 18px;border-radius:50%;background:#eef3e7;color:#587c32;font-size:26px;font-weight:700}
+.payment-result h2{font-size:22px;margin:0 0 10px}
+.payment-result p{max-width:480px;margin:0 auto 22px;color:var(--muted);font-size:13px;line-height:2}
+.payment-result-error .payment-result-mark{background:#fff1ef;color:#9b3428}
+@media(max-width:760px){.blog-grid{grid-template-columns:1fr}.blog-card{padding:21px}.payment-result{padding:24px 18px}.payment-result h2{font-size:19px}}
