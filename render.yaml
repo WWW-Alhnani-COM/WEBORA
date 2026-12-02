@@ -16,7 +16,7 @@ services:
     runtime: docker
     branch: feat/webora-foundation
     dockerfilePath: backend/Webora.Api/Dockerfile
-    dockerContext: backend/Webora.Api
+    dockerContext: .
     region: oregon
     plan: free
     autoDeployTrigger: commit
@@ -27,7 +27,7 @@ services:
           name: webora-postgres
           property: connectionString
       - key: CORS_ORIGINS
-        value: https://webora-storefront.onrender.com
+        value: https://webora-api.onrender.com
       - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD

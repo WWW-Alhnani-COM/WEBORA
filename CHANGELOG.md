@@ -1,3 +1,16 @@
+## Unreleased — Same-origin storefront hosting
+
+- Updated the API container build to compile the React/Vite storefront and publish its assets into ASP.NET Core `wwwroot`.
+- Enabled static-file serving and SPA route fallback in the API host while preserving 404 responses for unknown API routes.
+- Changed the Render API Docker build context to the repository root so the frontend and backend can be built in one image.
+- Configured the API origin as the allowed origin; administrator requests and HttpOnly SameSite=Strict cookies now use a single origin.
+- Kept the existing Render static-site service intact; this change does not delete or modify production database records.
+
+### Validation
+
+- GitHub Actions and Render deployment checks are pending.
+- After merge and successful deployment, the consolidated storefront will be available at https://webora-api.onrender.com. The previous static-site URL remains separate until a redirect or retirement is explicitly configured.
+
 ## Unreleased — Product and category catalog
 
 - Added public category listing and product list/detail endpoints backed by PostgreSQL records.
