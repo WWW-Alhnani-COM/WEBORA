@@ -21,7 +21,7 @@ export type PageRoute = keyof typeof pageRoutes
 const routeEntries = Object.entries(pageRoutes) as [PageRoute, string][]
 
 export function templatePathForId(id: string): string {
-  return \`/templates/\${encodeURIComponent(id)}\`
+  return '/templates/' + encodeURIComponent(id)
 }
 
 export function resolveTemplateId(pathname: string): string | null {
@@ -37,7 +37,7 @@ export function resolveTemplateId(pathname: string): string | null {
 
 export function resolvePage(pathname: string): PageRoute {
   const path = pathname.replace(/\/+$/, '') || '/'
-  if (resolveTemplateId(path)) return 'templates'
+  return '/templates/' + encodeURIComponent(id)
   return routeEntries.find(([, route]) => route === path)?.[0] ?? 'home'
 }
 
