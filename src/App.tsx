@@ -44,7 +44,7 @@ function App() {
     }
     let cancelled = false
     type CatalogCategory = { id: string; name: string; nameEn?: string }
-    type CatalogProduct = { id: string; slug: string; name: string; description?: string; descriptionEn?: string; price: number; categoryId: string; categoryName?: string; categoryNameEn?: string; featured?: boolean; stack?: string }
+    type CatalogProduct = { id: string; slug: string; name: string; description?: string; descriptionEn?: string; price: number; categoryId: string; categoryName?: string; categoryNameEn?: string; featured?: boolean; imageUrl?: string; stack?: string }
     void Promise.all([
       api.get<{ data: CatalogCategory[] }>('/api/v1/catalog/categories'),
       api.get<{ data: CatalogProduct[]; meta?: { total?: number } }>('/api/v1/catalog/products?page=1&pageSize=100'),
@@ -65,6 +65,7 @@ function App() {
           descriptionEn: item.descriptionEn ?? item.description ?? '',
           price: Number(item.price),
           badge: item.featured ? 'مميز' : undefined,
+          imageUrl: item.imageUrl ?? undefined,
           stack: item.stack ?? 'قالب رقمي',
         }
       }).filter(item => item.id && item.name && Number.isFinite(item.price)))
