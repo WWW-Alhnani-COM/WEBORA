@@ -98,3 +98,12 @@
 
 - Extracted catalog presentation data and shared storefront types into dedicated modules.
 - Added a pull-request build workflow that installs dependencies and runs the TypeScript/Vite production build.
+
+
+## Unreleased — Independent storefront pages and reusable components
+
+- Extracted the home, template catalog, services/quote, hosting, cart, checkout, customer account, and informational content screens into dedicated page modules under `src/pages/`.
+- Added a shared storefront state context so page modules consume the same navigation, locale, cart, and interaction state without duplicating application state.
+- Extracted the template product card into a reusable catalog component under `src/components/catalog/`.
+- Kept the existing Arabic RTL / English LTR behavior, route handling, local cart persistence, and demo-only checkout boundaries.
+- No backend, payment gateway, authentication provider, domain registrar, or hosting provisioning was connected by this refactor.
