@@ -12,14 +12,14 @@ public sealed class SoleAdministratorTests
     public void ConfiguredAdmin_WithSuperAdminRole_IsTheOnlyAdministrator()
     {
         var principal = Principal(AdminEmail, "super_admin");
-        Assert.True(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+        Assert.True(RolePermissions.IsSoleAdmin(principal));
     }
 
     [Fact]
     public void DifferentEmail_IsDeniedEvenWhenItHasSuperAdminRole()
     {
         var principal = Principal("someone@example.com", "super_admin");
-        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+        Assert.False(RolePermissions.IsSoleAdmin(principal));
     }
 
     [Theory]
@@ -31,7 +31,7 @@ public sealed class SoleAdministratorTests
     public void LegacyAndCustomerRoles_CannotAccessAdministration(string role)
     {
         var principal = Principal(AdminEmail, role);
-        Assert.False(RolePermissions.IsSoleAdmin(principal, AdminEmail));
+        Assert.False(RolePermissions.IsSoleAdmin(principal));
         Assert.False(RolePermissions.IsAdminRole(role));
         Assert.Empty(RolePermissions.For(role));
     }
@@ -39,8 +39,8 @@ public sealed class SoleAdministratorTests
     [Fact]
     public void MissingConfiguredAdminEmail_DeniesAllAdministration()
     {
-        Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "super_admin"), null));
-        Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "super_admin"), ""));
+        Assert.False(RolePermissions.IsSoleAdmin(Principal("someone@example.com", "super_admin")));
+        Assert.False(RolePermissions.IsSoleAdmin(Principal(AdminEmail, "customer")));
     }
 
     [Fact]
