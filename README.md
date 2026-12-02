@@ -65,3 +65,28 @@ Implementation details, architecture, setup instructions, and validation steps w
 - Make task-related commits on that branch; do not commit feature work directly to `main`.
 - Open a pull request targeting `main`, documenting changes and validation.
 - Merge pull requests only after explicit authorization.
+
+
+## Frontend architecture and backend integration
+
+The frontend uses a centralized API boundary at `src/lib/api/`:
+
+- Configure `VITE_API_BASE_URL` when the backend is available.
+- Use the exported `api` client for typed GET, POST, PUT, PATCH, and DELETE requests.
+- Use `configureAccessTokenProvider` to connect the future authentication/session layer without coupling page components to token storage.
+- API failures are normalized through `ApiError`, including HTTP status and optional server error codes.
+- Shared domain contracts live in `src/types/domain.ts`.
+- Storefront route paths are centralized in `src/config/routes.ts`.
+
+The cart is stored in browser local storage for prototype continuity only. Do not store passwords, payment data, or long-lived authentication secrets in this storage helper.
+
+### Current frontend-only boundaries
+
+The API base URL is intentionally blank until a backend is designed. Authentication, quote submission, payment, order creation, downloadable files, subscription provisioning, domain availability/registration, and hosting activation are not live integrations. Catalog and plan definitions remain local presentation data until API repositories are introduced.
+
+### Local development
+
+1. Copy `.env.example` to `.env.local`.
+2. Leave `VITE_API_BASE_URL` empty while the backend is not available.
+3. Run `npm install` and `npm run dev`.
+4. Run `npm run build` before submitting changes.
