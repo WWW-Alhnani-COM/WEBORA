@@ -1,3 +1,16 @@
+# Unreleased — Advanced responsive banner placements
+
+- Removed the decorative floating WEBORA W artwork from the public hero banner.
+- Added independently managed top-under-header, hero, and between-section banner placements.
+- Added desktop/mobile aspect-ratio presets, optional separate mobile artwork, custom heights, container width, spacing, corner radius, image fit/position, and content alignment.
+- Added configurable arrows, slide indicators, autoplay timing, touch swiping, pause control, and reduced-motion handling.
+- Preserved existing banner records by defaulting legacy records to the hero placement and existing image to desktop artwork.
+- Added separate mobile image upload in the admin banner editor.
+
+### Validation
+
+- TypeScript/Vite, .NET, Docker, and browser-level checks are pending.
+
 ## Unreleased — Database-managed homepage banners and product detail tabs
 
 - Connected the homepage hero carousel to PostgreSQL-backed banner records through the public `GET /api/v1/content/banners` endpoint.
