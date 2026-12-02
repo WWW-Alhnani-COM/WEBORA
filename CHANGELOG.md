@@ -199,3 +199,12 @@
 - Persists one-time token consumption in the administrator's Identity token store and returns a generic response.
 - Added operator instructions for configuring a temporary Render secret, performing the reset, and immediately removing the secret.
 - Validation: source review completed; .NET build and live recovery/login tests remain pending deployment and operator configuration.
+
+
+## Unreleased — Mobile administrator password recovery
+
+- Added a standalone, responsive Arabic recovery page at `/admin-recovery/` so administrators can submit the one-time recovery request from a phone browser without a terminal.
+- The page sends the recovery token only in the required HTTPS request header and sends the new password in the JSON body; it does not write either value to browser storage or the URL.
+- Clears both sensitive fields after each attempt and provides status-specific guidance for invalid, disabled, already-used, and password-policy responses.
+- Kept the new password out of public source files; the administrator enters it directly on the recovery page.
+- Validation: source-level review completed; the Render preview build and browser-based recovery flow remain pending the pull-request checks and deployment.
