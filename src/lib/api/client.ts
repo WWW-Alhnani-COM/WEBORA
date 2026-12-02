@@ -1,6 +1,6 @@
 import type { ApiErrorPayload, ApiRequestOptions, ApiResult } from './types'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 let accessTokenProvider: (() => string | null | Promise<string | null>) | undefined
 
 export class ApiError extends Error {
