@@ -237,7 +237,7 @@ app.MapPost("/api/v1/admin/auth/recover", async (HttpRequest request, AdminPassw
     var configuredToken = configuration["ADMIN_PASSWORD_RECOVERY_TOKEN"];
     var suppliedToken = request.Headers["X-WEBORA-Recovery-Token"].ToString();
     if (string.IsNullOrWhiteSpace(configuredToken) || configuredToken.Length < 32 || string.IsNullOrEmpty(suppliedToken))
-        return Results.NotFound();
+        return (IResult)Results.NotFound();
 
     var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredToken));
     var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(suppliedToken));
