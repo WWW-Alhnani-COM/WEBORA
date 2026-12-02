@@ -1,7 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { pathForPage, resolvePage, type PageRoute } from './config/routes'
+import { readStoredValue, writeStoredValue } from './lib/storage'
 
 type Language = 'ar' | 'en'
-type Page = 'home' | 'templates' | 'services' | 'hosting' | 'account' | 'cart' | 'checkout'
+type Page = PageRoute
 type Template = { id: string; name: string; category: string; categoryEn: string; description: string; descriptionEn: string; price: number; badge?: string; stack: string }
 type CartLine = { id: string; name: string; price: number; qty: number; kind: 'template' | 'hosting' }
 
@@ -33,10 +35,10 @@ const hostingPlans = [
 
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
-  const [page, setPage] = useState<Page>('home')
+  const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
   const [category, setCategory] = useState('الكل')
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
-  const [cart, setCart] = useState<CartLine[]>([])
+  const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
   const [notice, setNotice] = useState('')
   const [quoteSent, setQuoteSent] = useState(false)
   const [accountEmail, setAccountEmail] = useState('')
@@ -50,6 +52,12 @@ function App() {
   const [couponApplied, setCouponApplied] = useState(false)
   const [accountTab, setAccountTab] = useState<'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
+  useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
+  useEffect(() => {
+    const handlePopState = () => { setPage(resolvePage(window.location.pathname)); setSelectedTemplate(null); setNotice('') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
   const money = (amount: number) => new Intl.NumberFormat(ar ? 'ar-SA' : 'en-US', { style: 'currency', currency: 'SAR', maximumFractionDigits: 0 }).format(amount)
   const t = (arabic: string, english: string) => ar ? arabic : english
   const count = cart.reduce((sum, item) => sum + item.qty, 0)
@@ -66,7 +74,7 @@ function App() {
   }
   const visibleTemplates = useMemo(() => templates.filter(item => (category === 'الكل' || item.category === category) && (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()) || item.categoryEn.toLowerCase().includes(search.toLowerCase()))), [category, search])
 
-  const navigate = (next: Page) => { setPage(next); setSelectedTemplate(null); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const navigate = (next: Page) => { window.history.pushState({}, '', pathForPage(next)); setPage(next); setSelectedTemplate(null); setNotice(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const addToCart = (line: CartLine) => {
     setCart(current => current.some(item => item.id === line.id) ? current.map(item => item.id === line.id ? { ...item, qty: item.qty + 1 } : item) : [...current, line])
     setNotice(t('تمت إضافة المنتج إلى السلة.', 'Item added to cart.'))
@@ -101,7 +109,7 @@ function App() {
   </footer>
 
   const templateCard = (item: Template) => <article className="product-card" key={item.id}>
-    <button className="product-preview" onClick={() => { setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
+    <button className="product-preview" onClick={() => { window.history.pushState({}, '', pathForPage('templates')); setPage('templates'); setSelectedTemplate(item); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label={t('عرض تفاصيل القالب','View template details')}>
       <span className="preview-window"><i /><i /><i /></span><span className="preview-layout"><b>{item.id === 'dashboard' ? '01 / DATA' : item.id === 'realestate' ? 'PROPERTY' : 'WEBORA'}</b><strong>{ar ? item.name : item.categoryEn}</strong><small>{item.stack}</small><em>↗</em></span>
       {item.badge && <span className="product-badge">{ar ? item.badge : item.id === 'dashboard' ? 'NEW' : 'POPULAR'}</span>}
     </button>
@@ -147,6 +155,40 @@ function App() {
     {page === 'checkout' && <section className="page-section narrow-page"><div className="page-heading"><div className="eyebrow"><span />{t('الخطوة الأخيرة','FINAL STEP')}</div><h1>{t('إتمام الطلب','Checkout')}</h1></div>{orderPlaced ? <div className="success-panel"><h2>{t('تم إنشاء طلب تجريبي','Demo order created')}</h2><p>{t('لم يتم تحصيل أي مبلغ ولم يتم إرسال طلب إلى نظام خلفي. عند ربط بوابة دفع وخادم الطلبات ستصبح العملية فعلية.','No payment was collected and no order was sent to a backend. Checkout becomes real after payment and order services are integrated.')}</p><button className="button button-dark" onClick={() => { setOrderPlaced(false); setCart([]); navigate('account') }}>{t('الانتقال إلى حسابي','Go to my account')}</button></div> : <div className="checkout-layout"><form className="quote-form checkout-form" onSubmit={submitCheckout}><label>{t('الاسم الكامل','Full name')}<input required /></label><label>{t('البريد الإلكتروني','Email')}<input type="email" required /></label><label>{t('رقم الجوال','Phone')}<input type="tel" required /></label><label>{t('الدولة','Country')}<input required defaultValue={ar ? 'السعودية' : 'Saudi Arabia'} /></label><label className="wide-field">{t('ملاحظات الطلب','Order notes')}<textarea rows={3} /></label><div className="payment-notice wide-field"><strong>{t('الدفع الإلكتروني غير مفعّل حالياً','Online payment is not enabled')}</strong><p>{t('هذه نسخة تجريبية. لا توجد بوابة دفع مرتبطة ولن يتم خصم أي مبلغ.','This is a demo. No payment gateway is connected and no charge will be made.')}</p></div><button className="button button-dark" type="submit">{t('إنشاء طلب تجريبي','Create demo order')} ↗</button></form><aside className="order-summary"><h2>{t('ملخص الطلب','Order summary')}</h2>{cart.map(item => <div key={item.id}><span>{item.name} × {item.qty}</span><strong>{money(item.price*item.qty)}</strong></div>)}<div className="summary-total"><span>{t('الإجمالي','Total')}</span><strong>{money(total)}</strong></div></aside></div>}</section>}
 
     {page === 'account' && <section className="page-section narrow-page"><div className="page-heading"><div className="eyebrow"><span />{t('منطقتك الشخصية','YOUR SPACE')}</div><h1>{t('حساب العميل','Customer account')}</h1><p>{t('تابع طلباتك وتنزيلاتك واشتراكاتك من مكان واحد.','Manage your orders, downloads, and subscriptions in one place.')}</p></div>{!signedIn ? <form className="account-panel" onSubmit={(event) => { event.preventDefault(); setSignedIn(true) }}><h2>{t('تسجيل دخول تجريبي','Demo sign in')}</h2><label>{t('البريد الإلكتروني','Email')}<input type="email" required value={accountEmail} onChange={event => setAccountEmail(event.target.value)} placeholder="name@example.com" /></label><label>{t('كلمة المرور','Password')}<input type="password" required minLength={6} placeholder="••••••••" /></label><button className="button button-dark" type="submit">{t('دخول للمعاينة','Sign in to preview')}</button><p className="disclaimer">{t('تسجيل الدخول محلي للمعاينة فقط؛ لا يتم إنشاء حساب حقيقي أو حفظ كلمة المرور.','Local preview sign-in only; no real account is created and no password is stored.')}</p></form> : <div className="account-dashboard"><div className="account-welcome"><div><span className="product-category">{t('مرحباً بك','WELCOME')}</span><h2>{accountEmail}</h2></div><button className="text-link" onClick={() => setSignedIn(false)}>{t('تسجيل الخروج','Sign out')}</button></div><nav className="account-tabs" aria-label={t('أقسام الحساب','Account sections')}>{([{id:'overview',ar:'نظرة عامة',en:'Overview'},{id:'orders',ar:'طلباتي',en:'Orders'},{id:'downloads',ar:'التنزيلات',en:'Downloads'},{id:'subscriptions',ar:'الاشتراكات',en:'Subscriptions'},{id:'support',ar:'الدعم',en:'Support'}] as const).map(tab => <button key={tab.id} className={accountTab === tab.id ? 'active' : ''} onClick={() => setAccountTab(tab.id)}>{ar ? tab.ar : tab.en}</button>)}</nav><div className="account-stat-grid"><article><strong>{orderPlaced ? '1' : '0'}</strong><span>{t('الطلبات','Orders')}</span></article><article><strong>0</strong><span>{t('التنزيلات المتاحة','Available downloads')}</span></article><article><strong>0</strong><span>{t('الاشتراكات النشطة','Active subscriptions')}</span></article></div><div className="account-empty">{accountTab === 'support' ? <><h3>{t('مركز الدعم','Support center')}</h3><p>{t('للاستفسارات أو المساعدة في طلبك، تواصل مع فريق ويبورا مباشرة.','For questions or order assistance, contact the WEBORA team directly.')}</p><a className="button button-dark" href="https://wa.me/966503104101" target="_blank" rel="noreferrer">{t('تواصل مع الدعم','Contact support')} ↗</a></> : <><h3>{accountTab === 'orders' ? t('لا توجد طلبات محفوظة','No saved orders') : accountTab === 'downloads' ? t('لا توجد تنزيلات متاحة','No downloads available') : accountTab === 'subscriptions' ? t('لا توجد اشتراكات نشطة','No active subscriptions') : t('مرحباً بك في ويبورا','Welcome to WEBORA')}</h3><p>{t('هذه معاينة للواجهة فقط. ستظهر بياناتك الفعلية هنا بعد ربط قاعدة البيانات ونظام الحسابات والطلبات.','This is a UI preview only. Your actual data will appear here after the database, accounts, and order services are connected.')}</p><button className="text-link" onClick={() => navigate('templates')}>{t('استكشف القوالب','Explore templates')} ↗</button></>}</div></div>}</section>}
+
+
+    {page !== 'home' && page !== 'templates' && page !== 'services' && page !== 'hosting' && page !== 'account' && page !== 'cart' && page !== 'checkout' && <section className="page-section narrow-page">
+      <div className="page-heading"><div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
+        <h1>{({
+          about: t('من نحن','About WEBORA'),
+          contact: t('اتصل بنا','Contact us'),
+          faq: t('الأسئلة الشائعة','Frequently asked questions'),
+          blog: t('المقالات والأخبار','Insights & news'),
+          privacy: t('سياسة الخصوصية','Privacy policy'),
+          terms: t('الشروط والأحكام','Terms & conditions'),
+          licenses: t('التراخيص','Licenses'),
+          refunds: t('سياسة الاسترداد','Refund policy'),
+        } as Record<string, string>)[page]}</h1>
+        <p>{({
+          about: t('ويبورا تجمع القوالب الرقمية الجاهزة وخدمات التطوير المخصصة وحلول الاستضافة في تجربة واحدة.','WEBORA brings ready-made digital templates, custom development, and hosting together in one experience.'),
+          contact: t('للاستفسارات وطلبات المشاريع، تواصل مع فريق ويبورا.','For inquiries and project requests, contact the WEBORA team.'),
+          faq: t('إجابات أولية عن القوالب والخدمات والاستضافة والطلبات.','Quick answers about templates, services, hosting, and orders.'),
+          blog: t('ستظهر المقالات والأخبار هنا بعد تفعيل إدارة المحتوى.','Articles and updates will appear here once content management is connected.'),
+          privacy: t('سيتم نشر سياسة الخصوصية النهائية قبل تفعيل جمع البيانات والحسابات.','The final privacy policy will be published before customer data collection and accounts are enabled.'),
+          terms: t('سيتم اعتماد الشروط النهائية قبل إطلاق عمليات الشراء والخدمات.','Final terms will be approved before purchases and services go live.'),
+          licenses: t('توضح هذه الصفحة حقوق استخدام القوالب والمنتجات الرقمية بعد الشراء.','This page will explain usage rights for templates and digital products after purchase.'),
+          refunds: t('سيتم توضيح شروط الاسترداد والاستثناءات لكل نوع من المنتجات والخدمات قبل الإطلاق.','Refund conditions and exceptions for each product and service type will be defined before launch.'),
+        } as Record<string, string>)[page]}</p>
+      </div>
+      {page === 'contact' ? <div className="static-content-panel"><h2>{t('تواصل معنا','Get in touch')}</h2><p>{t('واتساب خدمة العملاء','Customer support on WhatsApp')}</p><a className="button button-dark" href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a></div>
+      : page === 'faq' ? <div className="static-content-panel">{[
+        [t('هل القوالب قابلة للتخصيص؟','Can templates be customized?'),t('نعم، القوالب مصممة لتكون نقطة انطلاق قابلة للتعديل وفق وصف كل منتج.','Yes. Templates are intended as customizable starting points, as described on each product.')],
+        [t('هل الدفع الإلكتروني متاح؟','Is online payment available?'),t('لا، الدفع غير مفعّل في النسخة الحالية، ولن يتم تحصيل أي مبلغ.','No. Online payment is not enabled in this version and no payment will be collected.')],
+        [t('هل يتم تفعيل الاستضافة فوراً؟','Is hosting activated immediately?'),t('لا، اختيار الباقة في هذه النسخة معاينة فقط ولا ينشئ اشتراكاً فعلياً.','No. Selecting a plan in this version is a preview and does not create a live subscription.')],
+      ].map(([question,answer]) => <article className="static-faq-item" key={question}><h2>{question}</h2><p>{answer}</p></article>)}</div>
+      : page === 'blog' ? <div className="empty-state"><h2>{t('لا توجد مقالات منشورة بعد','No articles published yet')}</h2><p>{t('سيتم ربط هذه الصفحة بنظام إدارة المحتوى لاحقاً.','This page will be connected to the content management system later.')}</p></div>
+      : <div className="static-content-panel"><p>{t('هذه صفحة هيكلية ضمن الواجهة الأمامية. يجب مراجعة النص القانوني واعتماده قبل الإطلاق الفعلي.','This is a frontend placeholder. Legal copy must be reviewed and approved before production launch.')}</p></div>}
+    </section>}
 
     {footer}
   </main>
