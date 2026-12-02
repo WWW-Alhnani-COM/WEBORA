@@ -28,7 +28,7 @@ export function CheckoutPage() {
   const [returnStatus, setReturnStatus] = useState<'checking' | 'paid' | 'pending' | 'failed' | null>(null)
 
   useEffect(() => {
-    if (page !== 'checkout') return
+    if (page !== 'checkout') { setReturnStatus(null); return }
     const params = new URLSearchParams(window.location.search)
     if (params.get('payment') !== 'return') return
     const sessionId = params.get('session_id')
