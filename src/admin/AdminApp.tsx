@@ -98,7 +98,17 @@ export function AdminApp(){
  }
  async function login(e:FormEvent){e.preventDefault();setLoading(true);setAuthError('');try{const r=await api.post<Row>('/api/v1/admin/auth/login',{email,password});setAdmin(unpack(r.data).data);setPassword('')}catch(e){setAuthError(e instanceof Error?e.message:'تعذر تسجيل الدخول')}finally{setLoading(false)}}
  async function logout(){try{await api.post('/api/v1/admin/auth/logout')}catch{}setAdmin(null);setRows([]);setSection('overview')}
- function newRecord(){setCreating(true);setEditing(null);setValues(Object.fromEntries((resource?.fields??[]).map(f=>[f.key,''])))}
+ function newRecord(){
+  setCreating(true);setEditing(null)
+  const initial=Object.fromEntries((resource?.fields??[]).map(f=>[f.key,'']))
+  if(section==='banners'){
+   initial.position=String(total+1)
+   initial.status='active'
+   initial.primaryTarget='templates'
+   initial.secondaryTarget='services'
+  }
+  setValues(initial)
+ }
  function editRecord(row:Row){setEditing(row);setCreating(false);setValues(Object.fromEntries((resource?.fields??[]).map(f=>[f.key,row[f.key]===undefined?'':String(row[f.key])])))}
  async function save(e:FormEvent){e.preventDefault();if(!resource)return;const body:Record<string,unknown>={};for(const f of resource.fields??[]){const v=values[f.key]??'';body[f.key]=f.type==='number'?(v===''?null:Number(v)):v==='true'?true:v==='false'?false:v}setLoading(true);setError('');try{if(editing?.id!==undefined)await api.patch(resource.path+'/'+encodeURIComponent(String(editing.id)),body);else await api.post(resource.path,body);setCreating(false);setEditing(null);setNotice('تم حفظ التغييرات');await load()}catch(e){setError(e instanceof Error?e.message:'تعذر الحفظ')}finally{setLoading(false)}}
  async function sendBroadcast(e:FormEvent){
@@ -120,6 +130,19 @@ export function AdminApp(){
   finally{setLoading(false)}
  }
  async function remove(row:Row){if(!resource||row.id===undefined||!window.confirm('تأكيد حذف هذا السجل؟'))return;setLoading(true);try{await api.delete(resource.path+'/'+encodeURIComponent(String(row.id)));setNotice('تم حذف السجل');await load()}catch(e){setError(e instanceof Error?e.message:'تعذر الحذف')}finally{setLoading(false)}}
+ async function toggleBannerStatus(row:Row){
+  if(!resource||row.id===undefined)return
+  const body=Object.fromEntries(Object.entries(row).filter(([key])=>!['id','createdAt','updatedAt'].includes(key)))
+  const currentStatus=String(row.status??'draft').toLowerCase()
+  body.status=currentStatus==='active'||currentStatus==='published'?'draft':'active'
+  setLoading(true);setError('')
+  try{
+   await api.patch(resource.path+'/'+encodeURIComponent(String(row.id)),body)
+   setNotice(body.status==='active'?'تم نشر البنر':'تم إيقاف البنر')
+   await load()
+  }catch(e){setError(e instanceof Error?e.message:'تعذر تحديث حالة البنر')}
+  finally{setLoading(false)}
+ }
  const shown=useMemo(()=>rows,[rows]),pages=Math.max(1,Math.ceil(total/20)),active=nav.find(x=>x.key===section)?.label
  if(!configured)return <main className="ad-setup" dir="rtl"><section><b className="ad-logo">W.</b><h1>تهيئة لوحة WEBORA</h1><p>أضف متغير البيئة <code>VITE_API_BASE_URL</code> إلى إعدادات البناء في Render، ثم نفّذ واجهات الإدارة الموضحة في عقد التكامل.</p><a href="https://github.com/WWW-Alhnani-COM/WEBORA/blob/feat/webora-admin-frontend/docs/ADMIN_BACKEND_CONTRACTS.md">وثيقة عقود Backend ↗</a><small>لا يتم عرض بيانات أو إحصاءات تجريبية.</small></section></main>
  if(!checked)return <main className="ad-loading" dir="rtl">جارٍ التحقق من جلسة الإدارة…</main>
@@ -133,7 +156,22 @@ export function AdminApp(){
  {resource&&<><div className="ad-heading"><div><small>MANAGEMENT WORKSPACE</small><h1>{resource.title}</h1><p>إدارة البيانات من خلال واجهات الخادم.</p></div>{resource.editable&&!creating&&!editing&&<button className="ad-primary" onClick={newRecord}>＋ إضافة جديد</button>}</div>
  {section==='notifications'&&<form className="ad-panel ad-editor ad-broadcast" onSubmit={sendBroadcast}><div className="ad-panel-head"><h2>إرسال إشعار لجميع العملاء</h2><span>داخل الموقع فقط</span></div><div className="ad-fields"><label>عنوان الإشعار<input required maxLength={120} value={broadcastTitle} onChange={e=>setBroadcastTitle(e.target.value)} placeholder="مثال: تحديث جديد في المتجر"/></label><label className="wide">نص الإشعار<textarea required maxLength={2000} rows={4} value={broadcastMessage} onChange={e=>setBroadcastMessage(e.target.value)} placeholder="اكتب الرسالة التي ستظهر لجميع العملاء…"/></label></div><div className="ad-actions"><button className="ad-primary" disabled={broadcastBusy}>{broadcastBusy?'جارٍ الإرسال…':'إرسال لجميع العملاء'}</button></div></form>}
  {(creating||editing)?<form className="ad-panel ad-editor" onSubmit={save}><div className="ad-panel-head"><h2>{creating?'إضافة سجل':'تعديل السجل'}</h2><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div><div className="ad-fields">{(resource.fields??[]).map(f=><label key={f.key} className={f.type==='textarea'||f.type==='file'?'wide':''}>{f.label}{f.type==='file'?<div className='ad-file-field'><input type='file' accept='image/jpeg,image/png,image/webp' onChange={e=>{const file=e.target.files?.[0];if(file)void uploadResourceImage(file,f.key)}}/><small>JPG أو PNG أو WebP · الحد الأقصى 4 ميجابايت</small>{values[f.key]&&<><a href={String(values[f.key])} target='_blank' rel='noreferrer'>عرض الصورة المحفوظة ↗</a><img className='ad-upload-preview' src={String(values[f.key])} alt='معاينة صورة البنر' /></>}{imageUploading&&<small>جارٍ رفع الصورة…</small>}</div>:f.type==='textarea'?<textarea rows={4} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>:f.type==='select'?<select required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}><option value=''>اختر…</option>{(f.key==='categoryId'?categoryOptions:f.options??[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:<input type={f.type==='number'?'number':f.type==='datetime-local'?'datetime-local':'text'} min={f.type==='number'?'0':undefined} required={f.required} value={values[f.key]??''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</label>)}</div><div className="ad-actions"><button className="ad-primary" disabled={loading||imageUploading}>{imageUploading?'جارٍ رفع الصورة…':loading?'جارٍ الحفظ…':'حفظ التغييرات'}</button><button type="button" className="ad-secondary" onClick={()=>{setCreating(false);setEditing(null)}}>إلغاء</button></div></form>
- :<div className="ad-panel"><div className="ad-toolbar"><div><b>{resource.title}</b><small>{total} سجل</small></div><div className="ad-search"><input placeholder="بحث…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><button onClick={()=>void load()}>بحث</button></div></div><div className="ad-table-wrap">{loading?<div className="ad-empty">جارٍ تحميل البيانات…</div>:shown.length===0?<div className="ad-empty"><b>لا توجد بيانات لعرضها</b><span>ستظهر السجلات هنا عند توفرها في الخادم.</span></div>:<table><thead><tr><th>السجل</th>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><th key={k}>{k}</th>)}<th>إجراءات</th></tr></thead><tbody>{shown.map((row,i)=><tr key={String(row.id??i)}><td><b>{title(row)}</b><small>#{val(row.id)}</small></td>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><td key={k}>{val(row[k])}</td>)}<td>{(resource.editable||section==='notifications')&&<div className="ad-row-actions">{resource.editable&&<><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void remove(row)}>حذف</button></>}{section==='notifications'&&row.isRead!==true&&<button onClick={()=>void markNotificationRead(row)}>تحديد كمقروء</button>}</div>}</td></tr>)}</tbody></table>}</div><div className="ad-pagination"><span>صفحة {page} من {pages}</span><div><button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)}>السابق</button><button disabled={page>=pages||loading} onClick={()=>setPage(p=>p+1)}>التالي</button></div></div></div>}</>}
+ :<div className="ad-panel"><div className="ad-toolbar"><div><b>{resource.title}</b><small>{total} سجل</small></div><div className="ad-search"><input placeholder="بحث…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><button onClick={()=>void load()}>بحث</button></div></div><div className="ad-table-wrap">
+ {loading?<div className="ad-empty">جارٍ تحميل البيانات…</div>:shown.length===0?<div className="ad-empty"><b>لا توجد بيانات لعرضها</b><span>ستظهر السجلات هنا عند توفرها في الخادم.</span></div>:
+ section==='banners'?<table className="ad-banner-table">
+  <thead><tr><th>المعاينة</th><th>الشريحة</th><th>الأزرار</th><th>الترتيب</th><th>فترة العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+  <tbody>{shown.map((row,i)=><tr key={String(row.id??i)}>
+   <td>{row.imageUrl?<img className="ad-banner-thumb" src={String(row.imageUrl)} alt={String(row.imageAlt??row.title??'')}/>:<span className="ad-banner-thumb-fallback">W.</span>}</td>
+   <td><b>{val(row.title)}</b><small>{val(row.titleEn)}</small><small>#{val(row.id)}</small></td>
+   <td><b>{val(row.primaryLabel)}</b><small>{val(row.primaryTarget)}</small><small>{row.secondaryLabel?String(row.secondaryLabel):'—'}</small></td>
+   <td>{val(row.position)}</td>
+   <td><small>من: {val(row.startsAt)}</small><small>إلى: {val(row.endsAt)}</small></td>
+   <td><span className={String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'ad-status ad-status-active':'ad-status ad-status-draft'}>{String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'منشور':'مسودة / متوقف'}</span></td>
+   <td><div className="ad-row-actions"><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void toggleBannerStatus(row)}>{String(row.status).toLowerCase()==='active'||String(row.status).toLowerCase()==='published'?'إيقاف':'نشر'}</button><button onClick={()=>void remove(row)}>حذف</button></div></td>
+  </tr>)}</tbody>
+ </table>:
+ <table><thead><tr><th>السجل</th>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><th key={k}>{k}</th>)}<th>إجراءات</th></tr></thead><tbody>{shown.map((row,i)=><tr key={String(row.id??i)}><td><b>{title(row)}</b><small>#{val(row.id)}</small></td>{Object.keys(shown[0]).filter(k=>!['id','name','title'].includes(k)).slice(0,5).map(k=><td key={k}>{val(row[k])}</td>)}<td>{(resource.editable||section==='notifications')&&<div className="ad-row-actions">{resource.editable&&<><button onClick={()=>editRecord(row)}>تعديل</button><button onClick={()=>void remove(row)}>حذف</button></>}{section==='notifications'&&row.isRead!==true&&<button onClick={()=>void markNotificationRead(row)}>تحديد كمقروء</button>}</div>}</td></tr>)}</tbody></table>}
+ </div><div className="ad-pagination"><span>صفحة {page} من {pages}</span><div><button disabled={page<=1||loading} onClick={()=>setPage(p=>p-1)}>السابق</button><button disabled={page>=pages||loading} onClick={()=>setPage(p=>p+1)}>التالي</button></div></div></div>}</>}
  {section==='settings'&&<><div className="ad-heading"><div><small>SYSTEM CONFIGURATION</small><h1>الإعدادات</h1><p>حالة تكامل الواجهة.</p></div></div><div className="ad-panel ad-settings"><h2>اتصال API</h2><p><span>عنوان الخادم</span><code>{getApiBaseUrl()}</code></p><p><span>الجلسة</span><b>HttpOnly cookies · credentials include</b></p><p><span>المستخدم</span><b>{val(admin.email)}</b></p><a href="https://github.com/WWW-Alhnani-COM/WEBORA/blob/feat/webora-admin-frontend/docs/ADMIN_BACKEND_CONTRACTS.md">وثيقة تكامل Backend ↗</a></div></>}
  </section><footer className="ad-footer">WEBORA Admin Workspace <span>واجهة الإدارة · {new Date().getFullYear()}</span></footer></main></div>
 }
