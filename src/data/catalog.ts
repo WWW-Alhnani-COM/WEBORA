@@ -1,4 +1,4 @@
-import type { CartLine, Template } from '../types/storefront'
+import type { Template } from '../types/storefront'
 export type { CartLine, Template } from '../types/storefront'
 
 export const templates: Template[] = [
