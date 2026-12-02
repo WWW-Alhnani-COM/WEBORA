@@ -165,3 +165,6 @@
   .ad-banner-editor-preview img { width: 100%; opacity: .18; }
   .ad-banner-table .ad-row-actions { min-width: 155px; }
 }
+
+
+.ad-banner-preview-switch{display:flex;justify-content:flex-end;gap:8px;margin:0 20px 10px}.ad-banner-preview-switch button{min-height:34px;padding:0 13px;font-size:11px}.ad-banner-editor-preview.is-mobile{width:min(100%,360px);min-height:0;margin-inline:auto}.ad-banner-editor-preview.is-mobile .ad-banner-preview-content{width:88%}.ad-banner-editor-preview.is-mobile .ad-banner-preview-content h3{font-size:19px}.ad-banner-editor-preview.is-mobile .ad-banner-preview-content p{font-size:10px}.ad-banner-editor-preview.is-mobile img{width:100%;opacity:.22;mask-image:linear-gradient(to left,black 5%,transparent 100%)}
