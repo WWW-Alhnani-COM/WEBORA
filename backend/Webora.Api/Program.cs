@@ -279,7 +279,7 @@ app.MapPost("/api/v1/auth/login", async (LoginRequest input, UserManager<Identit
         return Results.Json(new ApiError("INVALID_CREDENTIALS", "البريد الإلكتروني أو كلمة المرور غير صحيحة."), statusCode: StatusCodes.Status401Unauthorized);
 
     var user = await users.FindByEmailAsync(email);
-    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole))
+    if (user is null || !CustomerAuthRules.CanAuthenticateAsCustomer(user.Email, await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)))
         return Results.Json(new ApiError("INVALID_CREDENTIALS", "البريد الإلكتروني أو كلمة المرور غير صحيحة."), statusCode: StatusCodes.Status401Unauthorized);
 
     var result = await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true);
@@ -558,6 +558,6 @@ static AuditLog Audit(ClaimsPrincipal actor, string action, string resource, str
     Action = action, Resource = resource, ResourceId = id, CreatedAt = DateTimeOffset.UtcNow
 };
 
-record LoginRequest(string Email, string Password);
+record LoginRequest(string Email, string Password);\nrecord CustomerRegisterRequest(string Name, string Email, string Password);
 record AdminPasswordRecovery(string Email, string NewPassword);
 record ApiError(string Code, string Message);
