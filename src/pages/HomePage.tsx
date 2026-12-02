@@ -3,7 +3,7 @@ import { useStorefront } from '../state/StorefrontContext'
 export function HomePage() {
   const { page,ar,t,navigate,templates,templateCard,services,categories,setCategory } = useStorefront()
   return (
-    {page === 'home' && <>
+    page === 'home' && <>
       <section className="hero commerce-hero" id="home">
         <div className="hero-copy"><div className="eyebrow"><span />{t('مساحتك الرقمية تبدأ من هنا','Your digital space starts here')}</div>
           <h1>{t('كل ما يحتاجه مشروعك،','Everything your business needs,')}<br /><span>{t('في عالم رقمي واحد.','in one digital world.')}</span></h1>
@@ -18,5 +18,6 @@ export function HomePage() {
       <section className="section-wrap category-discovery"><div className="section-heading"><div><div className="eyebrow"><span />{t('تصفح حسب المجال','BROWSE BY INDUSTRY')}</div><h2>{t('قوالب لمجالات متنوعة','Templates for different industries')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('كل التصنيفات','All categories')} ↗</button></div><div className="category-discovery-grid">{categories.filter(item => item !== 'الكل').slice(0,6).map((item,index) => <button key={item} onClick={() => { setCategory(item); navigate('templates') }}><span>0{index+1}</span><strong>{ar ? item : templates.find(template => template.category === item)?.categoryEn}</strong><i>↗</i></button>)}</div></section>
       <section className="home-hosting"><div><div className="eyebrow"><span />{t('استضافة تناسب نموك','HOSTING THAT SCALES')}</div><h2>{t('بنية موثوقة لحضورك الرقمي.','Reliable infrastructure for your online presence.')}</h2><p>{t('اختر باقة استضافة واضحة، وابدأ بتجهيز موقعك.','Choose a straightforward hosting plan and get your website ready.')}</p><button className="button button-white" onClick={() => navigate('hosting')}>{t('استكشف الباقات','Explore plans')} ↗</button></div><div className="hosting-orbit">W.</div></section>
     </>}
+  )
   )
 }
