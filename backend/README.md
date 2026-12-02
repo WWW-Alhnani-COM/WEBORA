@@ -1,9 +1,9 @@
 # WEBORA ASP.NET Core API
 
-Initial backend service for the WEBORA integration contracts.
+Backend foundation for the WEBORA integration contracts.
 
 ## Runtime
-- .NET 9 / ASP.NET Core Minimal API
+- .NET 10 LTS / ASP.NET Core Minimal API
 - PostgreSQL through EF Core + Npgsql
 - ASP.NET Core Identity with secure HttpOnly authentication cookies
 - JSON REST API under `/api/v1`
