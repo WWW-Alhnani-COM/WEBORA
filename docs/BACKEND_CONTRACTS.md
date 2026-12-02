@@ -16,18 +16,27 @@ This document describes the backend integration boundary. The product/category c
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/v1/auth/register` | Create customer account |
-| POST | `/api/v1/auth/login` | Authenticate and issue secure session cookie |
-| POST | `/api/v1/auth/logout` | Revoke current session |
+| POST | `/api/v1/auth/register` | Create customer account (implemented) |
+| POST | `/api/v1/auth/login` | Authenticate customer and issue secure session cookie (implemented) |
+| POST | `/api/v1/auth/logout` | Sign out current identity session (implemented) |
 | POST | `/api/v1/auth/refresh` | Refresh session |
 | POST | `/api/v1/auth/forgot-password` | Send password reset instructions |
 | POST | `/api/v1/auth/reset-password` | Set a new password |
-| GET | `/api/v1/auth/me` | Current authenticated customer |
+| GET | `/api/v1/auth/me` | Current authenticated customer (implemented) |
 | GET/PATCH | `/api/v1/customer/profile` | Read/update customer profile |
 | GET | `/api/v1/customer/orders` | Customer orders |
 | GET | `/api/v1/customer/downloads` | Entitled digital downloads |
 | GET | `/api/v1/customer/invoices` | Customer invoices |
 | GET/POST | `/api/v1/customer/support-tickets` | Support requests |
+
+### Customer authentication implementation boundary
+
+- Registration persists an ASP.NET Core Identity user in PostgreSQL, assigns only the `customer` role, stores the display name as an Identity claim, and starts an HttpOnly session.
+- Login accepts only identities with the `customer` role. The reserved `webora@admin.com` administrator identity is blocked from public customer registration and login.
+- The existing administrator authorization policy still requires the configured administrator email and `super_admin` role; customer identities cannot satisfy it.
+- Password policy follows the existing Identity configuration: at least 12 characters, with uppercase, lowercase, digit, and non-alphanumeric character requirements. Failed password attempts use the configured five-attempt/15-minute lockout.
+- Email confirmation and email-based password reset are not yet operational; an outbound email provider and confirmation/reset delivery flow must be configured before enabling those journeys.
+- Customer and administrator identities currently use the same server-managed Identity cookie scheme, but role and email authorization checks keep customer accounts out of admin routes. Signing in as a customer in the same browser replaces the active identity session.
 
 ## Catalog and services
 
