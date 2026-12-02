@@ -34,6 +34,6 @@ export function ContentPage() {
       ].map(([question,answer]) => <article className="static-faq-item" key={question}><h2>{question}</h2><p>{answer}</p></article>)}</div>
       : page === 'blog' ? <div className="empty-state"><h2>{t('لا توجد مقالات منشورة بعد','No articles published yet')}</h2><p>{t('سيتم ربط هذه الصفحة بنظام إدارة المحتوى لاحقاً.','This page will be connected to the content management system later.')}</p></div>
       : <div className="static-content-panel"><p>{t('هذه صفحة هيكلية ضمن الواجهة الأمامية. يجب مراجعة النص القانوني واعتماده قبل الإطلاق الفعلي.','This is a frontend placeholder. Legal copy must be reviewed and approved before production launch.')}</p></div>}
-    </section>}
+    </section>
   )
 }
