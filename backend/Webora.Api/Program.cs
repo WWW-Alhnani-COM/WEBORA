@@ -740,8 +740,8 @@ static object ToCustomerOrder(ResourceRecord record, bool includeDetails = false
     string? Text(string key) => Get(key).ValueKind == JsonValueKind.String ? Get(key).GetString() : null;
     decimal? Amount(string key) => Get(key).ValueKind == JsonValueKind.Number && Get(key).TryGetDecimal(out var value) ? value : null;
     var items = Get("items");
-    var safeItems = items.ValueKind == JsonValueKind.Array
-        ? items.EnumerateArray().Select(item => new
+    object[] safeItems = items.ValueKind == JsonValueKind.Array
+        ? items.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object).Select(item => (object)new
         {
             name = TryProperty(item, "name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : "منتج",
             quantity = TryProperty(item, "quantity", out var quantity) && quantity.TryGetInt32(out var q) ? q : 1,
@@ -758,7 +758,7 @@ static object ToCustomerOrder(ResourceRecord record, bool includeDetails = false
         ["paymentStatus"] = Text("paymentStatus") ?? "pending",
         ["currency"] = Text("currency") ?? "SAR",
         ["total"] = Amount("total") ?? Amount("amount"),
-        ["itemsCount"] = safeItems.Sum(item => item.quantity),
+        ["itemsCount"] = items.ValueKind == JsonValueKind.Array ? items.GetArrayLength() : 0,
         ["items"] = safeItems
     };
     if (includeDetails)
