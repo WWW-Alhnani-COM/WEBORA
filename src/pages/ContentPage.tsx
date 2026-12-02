@@ -1,7 +1,7 @@
 import { useStorefront } from '../state/StorefrontContext'
 
 export function ContentPage() {
-  const { page,ar,t } = useStorefront()
+  const { page,t } = useStorefront()
   return (
     page !== 'home' && page !== 'templates' && page !== 'services' && page !== 'hosting' && page !== 'account' && page !== 'cart' && page !== 'checkout' && <section className="page-section narrow-page">
       <div className="page-heading"><div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
