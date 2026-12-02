@@ -15,7 +15,7 @@ export const apiPaths = {
   catalog: {
     categories: '/api/v1/catalog/categories',
     products: '/api/v1/catalog/products',
-    product: (slug: string) => \`/api/v1/catalog/products/\${encodeURIComponent(slug)}\`,
+    product: (slug: string) => '/api/v1/catalog/products/' + encodeURIComponent(slug),
   },
   services: {
     list: '/api/v1/services',
