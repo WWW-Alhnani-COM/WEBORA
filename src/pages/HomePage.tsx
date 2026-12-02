@@ -13,7 +13,7 @@ export function HomePage() {
   const [touchStart, setTouchStart] = useState<number | null>(null)
   useEffect(() => {
     if (page !== 'home') return
-    const timer = window.setInterval(() => setActiveSlide(current => (current + 1) % slides.length), 6500)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return\n    const timer = window.setInterval(() => setActiveSlide(current => (current + 1) % slides.length), 6500)
     return () => window.clearInterval(timer)
   }, [page, slides.length])
   const moveSlide = (direction: number) => setActiveSlide(current => (current + direction + slides.length) % slides.length)
