@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>استعادة كلمة مرور WEBORA</title>
+  <style>
+    :root{font-family:Inter,"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;color:#14233b;background:#f4f7fb;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px}
+    main{width:min(100%,480px);background:#fff;border:1px solid #e4eaf2;border-radius:22px;padding:clamp(22px,5vw,36px);box-shadow:0 18px 55px rgba(20,35,59,.08)}
+    .brand{font-size:13px;font-weight:800;letter-spacing:.16em;color:#345b91}
+    h1{font-size:clamp(23px,5vw,29px);margin:12px 0 8px}
+    .intro{color:#637189;line-height:1.8;margin:0 0 24px;font-size:14px}
+    label{display:block;font-weight:700;font-size:14px;margin:16px 0 7px}
+    input{width:100%;min-height:49px;border:1px solid #d6deea;border-radius:11px;padding:12px 14px;font:inherit;font-size:15px;background:#fff;color:#14233b}
+    input:focus{outline:3px solid rgba(55,104,171,.16);border-color:#3768ab}
+    button{width:100%;min-height:50px;margin-top:22px;border:0;border-radius:11px;background:#17365f;color:white;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}
+    .notice{margin-top:18px;padding:13px 14px;border-radius:11px;background:#fff8e8;color:#77561b;font-size:13px;line-height:1.8}
+    .status{display:none;margin-top:16px;padding:13px 14px;border-radius:11px;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+    .status.show{display:block}.status.success{background:#eaf7ef;color:#17643a}.status.error{background:#fff0f0;color:#982d2d}.status.info{background:#edf4ff;color:#244c82}
+    .back{display:block;text-align:center;margin-top:20px;color:#345b91;text-decoration:none;font-size:14px;font-weight:700}
+    .small{font-size:12px;color:#7b8799;line-height:1.7;margin:12px 0 0}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">WEBORA</div>
+    <h1>استعادة كلمة مرور المدير</h1>
+    <p class="intro">أدخل رمز الاستعادة المؤقت الذي أعددته في Render، ثم كلمة المرور الجديدة لحساب المدير.</p>
+    <form id="recovery-form" autocomplete="off">
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" name="email" type="email" value="webora@admin.com" readonly autocomplete="username" required>
+      <label for="token">رمز الاستعادة المؤقت</label>
+      <input id="token" name="token" type="password" minlength="32" placeholder="أدخل رمز Render هنا" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <label for="password">كلمة المرور الجديدة</label>
+      <input id="password" name="password" type="password" minlength="12" placeholder="أدخل كلمة المرور المعتمدة" autocomplete="new-password" required>
+      <button id="submit" type="submit">تنفيذ استعادة كلمة المرور</button>
+    </form>
+    <div class="notice">بعد نجاح الاستعادة، احذف المتغير <b>ADMIN_PASSWORD_RECOVERY_TOKEN</b> من إعدادات خدمة WEBORA API في Render فوراً. لا تشارك رمز الاستعادة مع أي شخص.</div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <a class="back" href="/admin">العودة إلى لوحة الإدارة</a>
+    <p class="small">يتم إرسال البيانات مباشرة إلى خادم WEBORA عبر HTTPS. لا تحفظ الصفحة الرمز أو كلمة المرور في التخزين المحلي أو عنوان الصفحة.</p>
+  </main>
+  <script>
+    const form = document.getElementById("recovery-form");
+    const button = document.getElementById("submit");
+    const statusBox = document.getElementById("status");
+    const tokenInput = document.getElementById("token");
+    const passwordInput = document.getElementById("password");
+
+    function showStatus(kind, message) {
+      statusBox.className = "status show " + kind;
+      statusBox.textContent = message;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      button.disabled = true;
+      button.textContent = "جارٍ تنفيذ الاستعادة...";
+      statusBox.className = "status";
+      const token = tokenInput.value;
+      const newPassword = passwordInput.value;
+
+      try {
+        const response = await fetch("https://webora-api.onrender.com/api/v1/admin/auth/recover", {
+          method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            "Content-Type": "application/json",
+            "X-WEBORA-Recovery-Token": token
+          },
+          body: JSON.stringify({ email: "webora@admin.com", newPassword })
+        });
+        const raw = await response.text();
+        let data = {};
+        try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
+
+        if (response.ok && data.status === "password_reset") {
+          tokenInput.value = "";
+          passwordInput.value = "";
+          showStatus("success", "تم تغيير كلمة المرور بنجاح. احذف الآن ADMIN_PASSWORD_RECOVERY_TOKEN من Render، ثم سجّل الدخول إلى لوحة الإدارة.");
+        } else if (response.status === 401) {
+          showStatus("error", "رمز الاستعادة غير صحيح. تحقق من الرمز الذي أعددته في Render.");
+        } else if (response.status === 404) {
+          showStatus("error", "خدمة الاستعادة غير مفعّلة أو أن حساب المدير غير موجود. تحقق من إعداد متغير الاستعادة في Render.");
+        } else if (response.status === 409) {
+          showStatus("error", "رمز الاستعادة استُخدم من قبل. لا يمكن استخدامه مرة أخرى.");
+        } else if (response.status === 400 || response.status === 422) {
+          showStatus("error", "كلمة المرور لا تطابق سياسة الأمان. استخدم 12 حرفاً على الأقل مع حرف كبير وصغير ورقم ورمز.");
+        } else {
+          showStatus("error", "تعذر إتمام الاستعادة (HTTP " + response.status + "). تحقق من حالة الخدمة ثم أعد المحاولة.");
+        }
+      } catch {
+        showStatus("error", "تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحالة خدمة WEBORA API ثم أعد المحاولة.");
+      } finally {
+        tokenInput.value = "";
+        passwordInput.value = "";
+        button.disabled = false;
+        button.textContent = "تنفيذ استعادة كلمة المرور";
+      }
+    });
+  </script>
+</body>
+</html>
