@@ -14,6 +14,7 @@ export const pageRoutes = {
   terms: '/terms',
   licenses: '/licenses',
   refunds: '/refunds',
+  notFound: '/404',
 } as const
 
 export type PageRoute = keyof typeof pageRoutes
@@ -37,7 +38,7 @@ export function resolveTemplateId(pathname: string): string | null {
 export function resolvePage(pathname: string): PageRoute {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (resolveTemplateId(path)) return 'templates'
-  return routeEntries.find(([, route]) => route === path)?.[0] ?? 'home'
+  return routeEntries.find(([, route]) => route === path)?.[0] ?? 'notFound'
 }
 
 export function pathForPage(page: PageRoute): string {
