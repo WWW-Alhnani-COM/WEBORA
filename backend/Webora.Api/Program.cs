@@ -52,10 +52,8 @@ builder.Services.AddCors(o => o.AddPolicy("storefront", p =>
 var configuredAdminEmail = builder.Configuration["BOOTSTRAP_ADMIN_EMAIL"]?.Trim();
 builder.Services.AddAuthorization(o =>
 {
-    o.AddPolicy("AdminOnly", p => p.RequireAuthenticatedUser().RequireAssertion(context =>
-        !string.IsNullOrWhiteSpace(configuredAdminEmail) &&
-        string.Equals(context.User.FindFirstValue(ClaimTypes.Email), configuredAdminEmail, StringComparison.OrdinalIgnoreCase) &&
-        context.User.IsInRole(RolePermissions.SoleAdminRole)));
+    o.AddPolicy("AdminOnly", p => p.RequireAuthenticatedUser()
+        .RequireAssertion(context => RolePermissions.IsSoleAdmin(context.User, configuredAdminEmail)));
     foreach (var permission in new[]
     {
         "catalog.read", "catalog.write", "orders.read", "sales.read", "customers.read",
