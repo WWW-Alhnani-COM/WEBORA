@@ -36,3 +36,11 @@
 - Cart, forms, sign-in preview, and demo order state are client-side only; no customer data is sent to a backend.
 - Online payment, real authentication, persistent orders/downloads, subscriptions, and hosting provisioning are not connected.
 - Production build and deployment status remain to be verified.
+
+
+## Unreleased — Global style restoration
+
+- Restored the original global design system, including typography, page structure, navigation, hero, buttons, section layouts, footer, and responsive breakpoints.
+- Kept the newer catalog, service, hosting, account, cart, and checkout styles layered after the global stylesheet instead of replacing it.
+- Preserved the WEBORA hero image and CSS geometry overlay styles.
+- Validation: source-level stylesheet review completed; production build and visual browser verification remain pending.
