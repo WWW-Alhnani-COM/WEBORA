@@ -409,6 +409,27 @@ app.MapPost("/api/v1/auth/logout", async (SignInManager<IdentityUser> signIn) =>
 
 // Customer order portal. Every query is scoped to the authenticated customer identity.
 var customerApi = app.MapGroup("/api/v1/customer").RequireAuthorization();
+customerApi.MapGet("/notifications", async (HttpRequest request, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole) || CustomerAuthRules.IsReservedAdminEmail(user.Email)) return (IResult)Results.Unauthorized();
+    var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
+    var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 10, 1, 50);
+    var all = await db.Records.AsNoTracking().Where(x => x.Resource == "customer-notifications" && !x.Archived).OrderByDescending(x => x.CreatedAt).ToListAsync();
+    var owned = all.Where(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal)).ToList();
+    var unread = owned.Count(x => !PayloadBoolean(x.Payload, "isRead"));
+    return Results.Ok(new { data = owned.Skip((page - 1) * size).Take(size).Select(ToRecord).ToArray(), meta = new { page, pageSize = size, total = owned.Count, unread } });
+});
+customerApi.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole) || CustomerAuthRules.IsReservedAdminEmail(user.Email)) return (IResult)Results.Unauthorized();
+    var notification = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "customer-notifications" && !x.Archived);
+    if (notification is null || !string.Equals(ReadString(notification.Payload, "customerId"), user.Id, StringComparison.Ordinal)) return (IResult)Results.NotFound(new ApiError("NOT_FOUND", "الإشعار غير موجود."));
+    try { var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(notification.Payload) ?? new(); payload["isRead"] = JsonSerializer.SerializeToElement(true); notification.Payload = JsonSerializer.Serialize(payload); notification.UpdatedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync(); return (IResult)Results.Ok(new { data = ToRecord(notification) }); }
+    catch (JsonException) { return (IResult)Results.BadRequest(new ApiError("INVALID_NOTIFICATION", "تعذر قراءة بيانات الإشعار.")); }
+});
+
 customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
 {
     var user = await users.GetUserAsync(principal);
@@ -564,6 +585,18 @@ admin.MapGet("/reports/summary", async (AppDbContext db) =>
     return Results.Ok(new { data = rows, meta = new { total = rows.Count, generatedAt = DateTimeOffset.UtcNow } });
 }).RequireAuthorization("Permission:reports.read");
 
+admin.MapPost("/notifications/broadcast", async (JsonElement input, ClaimsPrincipal actor, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var title = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("title", out var titleValue) ? titleValue.GetString()?.Trim() : null;
+    var message = input.ValueKind == JsonValueKind.Object && input.TryGetProperty("message", out var messageValue) ? messageValue.GetString()?.Trim() : null;
+    if (string.IsNullOrWhiteSpace(title) || title.Length > 120 || string.IsNullOrWhiteSpace(message) || message.Length > 2000) return (IResult)Results.BadRequest(new ApiError("VALIDATION_ERROR", "العنوان مطلوب بحد أقصى 120 حرفاً، ونص الإشعار مطلوب بحد أقصى 2000 حرف."));
+    var customers = (await users.GetUsersInRoleAsync(CustomerAuthRules.CustomerRole)).Where(x => !CustomerAuthRules.IsReservedAdminEmail(x.Email)).ToList();
+    var now = DateTimeOffset.UtcNow;
+    foreach (var customer in customers) db.Records.Add(new ResourceRecord { Resource = "customer-notifications", Payload = JsonSerializer.Serialize(new { customerId = customer.Id, title, message, type = "broadcast", isRead = false, createdAt = now }) });
+    db.AuditLogs.Add(Audit(actor, "broadcast", "customer-notifications", customers.Count.ToString()));
+    await db.SaveChangesAsync();
+    return (IResult)Results.Ok(new { data = new { sent = customers.Count, message = "تم إرسال الإشعار داخل الموقع إلى حسابات العملاء." } });
+}).RequireAuthorization("Permission:support.write");
 admin.MapPost("/notifications/{id:guid}/read", async (Guid id, AppDbContext db, ClaimsPrincipal actor) =>
 {
     var notification = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "notifications" && !x.Archived);
@@ -671,6 +704,12 @@ app.MapFallback(async context =>
 
 app.Run();
 
+
+static bool PayloadBoolean(string payload, string property)
+{
+    try { using var document = JsonDocument.Parse(payload); return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True; }
+    catch (JsonException) { return false; }
+}
 
 static bool IsPublished(string payload)
 {

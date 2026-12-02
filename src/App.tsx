@@ -13,6 +13,7 @@ import { CheckoutPage } from './pages/CheckoutPage'
 import { AccountPage } from './pages/AccountPage'
 import { ContentPage } from './pages/ContentPage'
 import { AdminApp } from './admin/AdminApp'
+import { CustomerNotificationsBell } from './components/account/CustomerNotificationsBell'
 
 type Language = 'ar' | 'en'
 type Page = PageRoute
@@ -35,6 +36,7 @@ function App() {
   const [accountTab, setAccountTab] = useState<'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
+  useEffect(() => { let active = true; api.get<{ data?: { email?: string } }>('/api/v1/auth/me').then(response => { if (active && response.data.data?.email) { setAccountEmail(response.data.data.email); setSignedIn(true) } }).catch(() => undefined); return () => { active = false } }, [])
 
   useEffect(() => {
     if (!getApiBaseUrl()) {
@@ -120,12 +122,14 @@ function App() {
       <header className="site-header commerce-header">
         <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
         <nav className="main-nav" aria-label="Main navigation">
+          {signedIn && <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}</button>}
           <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}</button>
           <button onClick={() => navigate('services')}>{t('الخدمات','Services')}</button>
           <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}</button>
         </nav>
         <div className="header-actions">
           <button className="language-switch" onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'EN' : 'عربي'} ↗</button>
+          {signedIn && <CustomerNotificationsBell ar={ar} t={t} />}
           <button className="header-icon-button" onClick={() => navigate('account')} aria-label={t('حسابي','My account')}>♙</button>
           <button className="cart-link" onClick={() => navigate('cart')}>{t('السلة','Cart')} <span>{count}</span></button>
           <button className={mobileMenuOpen ? 'mobile-menu-toggle is-open' : 'mobile-menu-toggle'} type="button" aria-label={mobileMenuOpen ? t('إغلاق القائمة','Close menu') : t('فتح القائمة','Open menu')} aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation" onClick={() => setMobileMenuOpen(value => !value)}>
