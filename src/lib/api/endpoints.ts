@@ -28,6 +28,10 @@ export const apiPaths = {
   },
   cart: '/api/v1/cart',
   checkout: '/api/v1/checkout',
+  payments: {
+    createCheckoutSession: '/api/v1/payments/checkout-sessions',
+    status: (paymentId: string) => '/api/v1/payments/' + encodeURIComponent(paymentId),
+  },
   customer: {
     profile: '/api/v1/customer/profile',
     orders: '/api/v1/customer/orders',
