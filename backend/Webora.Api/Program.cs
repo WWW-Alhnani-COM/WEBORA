@@ -49,7 +49,20 @@ builder.Services.AddCors(o => o.AddPolicy("storefront", p =>
 {
     if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
-builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("super_admin", "catalog_manager", "sales_manager", "support_agent", "content_editor")));
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy("AdminOnly", p => p.RequireRole("super_admin", "catalog_manager", "sales_manager", "support_agent", "content_editor"));
+    foreach (var permission in new[]
+    {
+        "catalog.read", "catalog.write", "orders.read", "sales.read", "customers.read",
+        "support.read", "support.write", "content.read", "content.write", "reports.read",
+        "roles.manage", "audit.read", "settings.read", "settings.write"
+    })
+    {
+        o.AddPolicy("Permission:" + permission, p => p.RequireAuthenticatedUser()
+            .RequireAssertion(context => RolePermissions.HasPermission(context.User, permission)));
+    }
+});
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
@@ -161,7 +174,7 @@ foreach (var resource in resources.Keys)
         var all = await query.OrderByDescending(x => x.CreatedAt).ToListAsync();
         if (!string.IsNullOrWhiteSpace(search)) all = all.Where(x => x.Payload.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         return Results.Ok(new { data = all.Skip((page - 1) * size).Take(size).Select(ToRecord).ToArray(), meta = new { page, pageSize = size, total = all.Count } });
-    });
+    }).RequireAuthorization("Permission:" + resources[route][0]);
 
     if (writable.Contains(route))
     {
@@ -173,7 +186,7 @@ foreach (var resource in resources.Keys)
             db.AuditLogs.Add(Audit(actor, "create", route, record.Id.ToString()));
             await db.SaveChangesAsync();
             return Results.Created($"/api/v1/admin/{route}/{record.Id}", new { data = ToRecord(record) });
-        });
+        }).RequireAuthorization("Permission:" + (route.StartsWith("content/", StringComparison.OrdinalIgnoreCase) ? "content.write" : "catalog.write"));
 
         admin.MapPatch("/" + route + "/{id:guid}", async (Guid id, JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
         {
@@ -184,7 +197,7 @@ foreach (var resource in resources.Keys)
             db.AuditLogs.Add(Audit(actor, "update", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.Ok(new { data = ToRecord(record) });
-        });
+        }).RequireAuthorization("Permission:" + (route.StartsWith("content/", StringComparison.OrdinalIgnoreCase) ? "content.write" : "catalog.write"));
 
         admin.MapDelete("/" + route + "/{id:guid}", async (Guid id, ClaimsPrincipal actor, AppDbContext db) =>
         {
@@ -194,7 +207,7 @@ foreach (var resource in resources.Keys)
             db.AuditLogs.Add(Audit(actor, "archive", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).RequireAuthorization("Permission:" + (route.StartsWith("content/", StringComparison.OrdinalIgnoreCase) ? "content.write" : "catalog.write"));
     }
 }
 
@@ -203,9 +216,10 @@ admin.MapGet("/overview", async (AppDbContext db) =>
     var counts = await db.Records.Where(x => !x.Archived).GroupBy(x => x.Resource)
         .Select(g => new { resource = g.Key, total = g.Count() }).ToListAsync();
     return Results.Ok(new { data = counts });
-});
+}).RequireAuthorization("Permission:reports.read");
 admin.MapGet("/roles", async (RoleManager<IdentityRole> roles) =>
-    Results.Ok(new { data = await roles.Roles.OrderBy(x => x.Name).Select(x => new { id = x.Id, name = x.Name }).ToListAsync(), meta = new { page = 1, pageSize = 100, total = await roles.Roles.CountAsync() } }));
+    Results.Ok(new { data = await roles.Roles.OrderBy(x => x.Name).Select(x => new { id = x.Id, name = x.Name }).ToListAsync(), meta = new { page = 1, pageSize = 100, total = await roles.Roles.CountAsync() } }))
+    .RequireAuthorization("Permission:roles.manage");
 admin.MapGet("/audit-logs", async (HttpRequest request, AppDbContext db) =>
 {
     var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
@@ -214,12 +228,12 @@ admin.MapGet("/audit-logs", async (HttpRequest request, AppDbContext db) =>
     var total = await query.CountAsync();
     var data = await query.Skip((page - 1) * size).Take(size).Select(x => new { id = x.Id, actorId = x.ActorId, action = x.Action, resource = x.Resource, resourceId = x.ResourceId, createdAt = x.CreatedAt }).ToListAsync();
     return Results.Ok(new { data, meta = new { page, pageSize = size, total } });
-});
+}).RequireAuthorization("Permission:audit.read");
 admin.MapGet("/settings/store", async (AppDbContext db) =>
 {
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     return Results.Ok(new { data = item is null ? (object)new { } : JsonSerializer.Deserialize<JsonElement>(item.Payload) });
-});
+}).RequireAuthorization("Permission:settings.read");
 admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
 {
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
@@ -228,7 +242,7 @@ admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal acto
     db.AuditLogs.Add(Audit(actor, "update", "settings/store", item.Id.ToString()));
     await db.SaveChangesAsync();
     return Results.Ok(new { data = JsonSerializer.Deserialize<JsonElement>(item.Payload) });
-});
+}).RequireAuthorization("Permission:settings.write");
 
 
 // One-time administrator password recovery. Disabled unless a high-entropy secret is configured.
