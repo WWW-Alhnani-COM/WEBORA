@@ -689,7 +689,10 @@ foreach (var resource in resources.Keys)
         var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
         var search = request.Query["search"].ToString();
         var query = db.Records.AsNoTracking().Where(x => x.Resource == route && !x.Archived);
-        var all = await query.OrderByDescending(x => x.CreatedAt).ToListAsync();
+        var records = await query.ToListAsync();
+        var all = string.Equals(route, "content/banners", StringComparison.OrdinalIgnoreCase)
+            ? records.OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt).ToList()
+            : records.OrderByDescending(x => x.CreatedAt).ToList();
         if (!string.IsNullOrWhiteSpace(search)) all = all.Where(x => x.Payload.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         return Results.Ok(new { data = all.Skip((page - 1) * size).Take(size).Select(ToRecord).ToArray(), meta = new { page, pageSize = size, total = all.Count } });
     }).RequireAuthorization("Permission:" + resources[route][0]);
@@ -1032,6 +1035,62 @@ static object ToCustomerOrder(ResourceRecord record, bool includeDetails = false
 
 static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resource, JsonElement payload, Guid? currentId)
 {
+    if (resource == "content/banners")
+    {
+        var raw = payload.GetRawText();
+        foreach (var key in new[] { "title", "titleEn", "accent", "accentEn", "primaryLabel", "primaryLabelEn", "primaryTarget" })
+        {
+            if (string.IsNullOrWhiteSpace(ReadString(raw, key)))
+                return "العنوان والنص المميز ونص الزر الأساسي والوجهة مطلوبة بالعربية والإنجليزية.";
+        }
+
+        var allowedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "home", "templates", "services", "hosting", "about", "contact", "faq", "blog" };
+        if (!allowedTargets.Contains(ReadString(raw, "primaryTarget") ?? ""))
+            return "وجهة الزر الأساسي غير مسموح بها.";
+        var secondaryLabel = ReadString(raw, "secondaryLabel");
+        var secondaryTarget = ReadString(raw, "secondaryTarget");
+        if (!string.IsNullOrWhiteSpace(secondaryLabel) && !allowedTargets.Contains(secondaryTarget ?? ""))
+            return "يجب اختيار وجهة صالحة للزر الثانوي.";
+
+        var position = ReadInteger(raw, "position");
+        if (!position.HasValue || position.Value < 1)
+            return "ترتيب الشريحة يجب أن يكون رقماً صحيحاً يبدأ من 1.";
+
+        var status = ReadString(raw, "status");
+        if (status is not ("active" or "draft" or "published"))
+            return "حالة البنر يجب أن تكون منشوراً أو مسودة.";
+
+        var startsAtText = ReadString(raw, "startsAt");
+        var endsAtText = ReadString(raw, "endsAt");
+        if (!string.IsNullOrWhiteSpace(startsAtText) && !DateTimeOffset.TryParse(startsAtText, out _))
+            return "موعد بداية العرض غير صالح.";
+        if (!string.IsNullOrWhiteSpace(endsAtText) && !DateTimeOffset.TryParse(endsAtText, out _))
+            return "موعد انتهاء العرض غير صالح.";
+        if (!string.IsNullOrWhiteSpace(startsAtText) && !string.IsNullOrWhiteSpace(endsAtText)
+            && DateTimeOffset.TryParse(startsAtText, out var start) && DateTimeOffset.TryParse(endsAtText, out var end)
+            && end <= start)
+            return "موعد انتهاء البنر يجب أن يكون بعد موعد بدايته.";
+
+        foreach (var key in new[] { "title", "titleEn", "accent", "accentEn", "eyebrow", "eyebrowEn", "primaryLabel", "primaryLabelEn", "secondaryLabel", "secondaryLabelEn" })
+        {
+            var value = ReadString(raw, key);
+            if (value is { Length: > 180 }) return "أحد حقول عنوان البنر أو الأزرار يتجاوز 180 حرفاً.";
+        }
+        foreach (var key in new[] { "description", "descriptionEn", "note", "noteEn" })
+        {
+            var value = ReadString(raw, key);
+            if (value is { Length: > 1600 }) return "الوصف أو النص السفلي يتجاوز 1600 حرف.";
+        }
+        var imageUrl = ReadString(raw, "imageUrl");
+        if (!string.IsNullOrWhiteSpace(imageUrl)
+            && !imageUrl.StartsWith("/api/v1/content/banner-images/", StringComparison.Ordinal)
+            && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
+            return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
+
+        return null;
+    }
+
     if (resource is not ("products" or "categories")) return null;
     var name = payload.TryGetProperty("name", out var nameValue) && nameValue.ValueKind == JsonValueKind.String
         ? nameValue.GetString()?.Trim() : null;
