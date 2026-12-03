@@ -84,7 +84,7 @@ Admin content resources use the existing authenticated resource API:
 
 Store identity is a singleton resource. Read it with `GET /api/v1/admin/settings/store` and save it with `PUT /api/v1/admin/settings/store`; the public endpoint exposes only storeName, tagline, supportEmail, whatsapp, currency, and locale.
 
-Published records are served only when active/published, not archived, and within any configured publication window. Existing visible services, hosting plans, header/footer navigation, About page, FAQ page, and three current blog cards are migrated once into PostgreSQL on API startup when their corresponding resource is empty. The migration marker prevents re-seeding after administrators intentionally remove records.
+Published records are served only when active/published, not archived, and within any configured publication window. Existing visible services, hosting plans, header/footer navigation, About/FAQ pages, privacy/terms/licence/refund policy pages, and three current blog cards are migrated once into PostgreSQL on API startup when their corresponding resource is empty. The migration marker prevents re-seeding after administrators intentionally remove records.
 
 ## Hosting and domains
 
