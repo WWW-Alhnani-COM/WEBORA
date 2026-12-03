@@ -19,7 +19,7 @@ type Language = 'ar' | 'en'
 type Page = PageRoute
 type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
-type NavigationLink = { id: string; label: string; labelEn: string; target: string; placement: 'main' | 'footer'; position: number }
+type NavigationLink = { id: string; label: string; labelEn: string; target: string; placement: 'main' | 'footer' | 'mobile'; position: number }
 type StoreSettings = { storeName: string; tagline: string; taglineEn: string; announcement: string; announcementEn: string; footerDescription: string; footerDescriptionEn: string; whatsapp: string; supportEmail: string }
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
