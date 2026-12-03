@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
-import type { CartLine, Template } from './data/catalog'
+import type { CartLine, Template } from './types/storefront'
 import { StorefrontProvider, type HostingPlan, type NavigationItem, type Service, type StoreSettings } from './state/StorefrontContext'
 import { api, getApiBaseUrl } from './lib/api'
 import { HomePage } from './pages/HomePage'
@@ -171,7 +171,7 @@ function App() {
   )
 
   const footer = <footer className="site-footer commerce-footer">
-    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
+    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
     <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
       {navigation.filter(item => item.group === 'footer').map(item => <button key={item.id} onClick={() => navigate(resolvePage(item.href))}>{ar ? item.label : item.labelEn || item.label}</button>)}
