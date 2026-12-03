@@ -1,3 +1,15 @@
+# Unreleased — Database-managed public content
+
+- Migrated the existing About page, FAQ entries, blog page metadata, and three existing blog cards into PostgreSQL records using an idempotent seed migration.
+- Added public endpoints for published CMS pages and articles.
+- Updated the storefront About, FAQ, and Blog pages to read the shared database content instead of frontend constants.
+- Expanded admin page/article editors with bilingual titles, descriptions, excerpts, categories, content, publication state, and ordering.
+- Existing matching slugs are preserved; the migration does not overwrite administrator edits.
+
+### Validation and deployment
+
+- Database migration and live storefront verification are pending deployment.
+- Legal policy pages, navigation/footer settings, and contact submission remain in the next content phase.
 # Unreleased — Database-managed services and hosting plans
 
 - Added an idempotent EF Core migration that seeds the six existing bilingual services and three hosting plans into PostgreSQL Records, keyed by resource and slug.
