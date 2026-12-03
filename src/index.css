@@ -444,23 +444,25 @@
 @media(max-width:640px){.webora-banner-contained{padding-inline:12px}.webora-banner-frame[data-mobile-ratio='banner-ratio-3-4']{aspect-ratio:3/4}.webora-banner-frame[data-mobile-ratio='banner-ratio-9-16']{aspect-ratio:9/16}.webora-banner-frame[data-mobile-ratio='banner-ratio-16-9']{aspect-ratio:16/9}.webora-banner-frame[data-mobile-ratio='banner-ratio-custom']{aspect-ratio:auto;height:var(--banner-height-mobile)}.webora-banner-frame[data-mobile-ratio='banner-ratio-3-1']{aspect-ratio:3/1}.webora-banner-frame[data-mobile-ratio='banner-ratio-8-1']{aspect-ratio:8/1}.webora-banner-copy{width:88%;padding:18px}.webora-banner-copy h2{font-size:clamp(1.15rem,6vw,2rem)}.webora-banner-copy p{font-size:11px;line-height:1.7;margin-top:8px}.webora-banner-actions{gap:7px;margin-top:12px}.webora-banner-actions button{min-height:36px;padding-inline:12px;font-size:11px}.webora-banner-note{display:none}.webora-banner-arrow{width:32px;height:32px;font-size:23px}.webora-banner-prev{inset-inline-start:8px}.webora-banner-next{inset-inline-end:8px}.webora-banner-top .webora-banner-copy p,.webora-banner-top .webora-banner-note{display:none}}
 @media(prefers-reduced-motion:reduce){.webora-banner-placement *,.webora-banner-placement *:before,.webora-banner-placement *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-/* Template card images: full-width, natural ratio, no cropping or side gutters. */
+/* Template card images: preserve the shared card frame and show the full image clearly. */
 @layer components {
   .product-preview:has(.product-preview-image) {
-    display: block;
-    height: auto;
-    min-height: 0;
+    display: flex;
+    height: 235px;
+    min-height: 235px;
     padding: 0;
-    background: transparent;
+    overflow: hidden;
+    background: #f0f1ed;
   }
 
   .product-preview-image {
-    position: relative;
-    inset: auto;
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
     max-width: 100%;
     object-fit: contain;
+    object-position: center;
   }
 }
