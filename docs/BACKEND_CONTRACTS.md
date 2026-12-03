@@ -216,3 +216,8 @@ The public `GET /api/v1/content/pages/{slug}` endpoint also serves the `home`, `
 
 
 The `contact` CMS page record supplies the bilingual contact-page description, channel information, service/hosting links, form heading, and success message through `GET /api/v1/content/pages/contact`.
+
+
+## Authentication key persistence
+
+ASP.NET Core Data Protection keys are persisted in PostgreSQL through `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, using the `DataProtectionKeys` table and application name `WEBORA`. This keeps cookie-protection keys stable across Render deployments and instances. Cookies issued before the persisted key ring is initialized may require users to sign in again once.

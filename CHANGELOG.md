@@ -1,3 +1,14 @@
+# Unreleased — Persistent authentication Data Protection keys
+
+- Added the EF Core Data Protection key provider and a PostgreSQL `DataProtectionKeys` table.
+- Configured ASP.NET Core to persist the key ring in PostgreSQL with a stable application name (`WEBORA`).
+- Upgraded ASP.NET Identity and EF Core Design packages to the current .NET 10 servicing release 10.0.15.
+- This prevents future deployments or multiple service instances from generating isolated ephemeral cookie-encryption key rings.
+
+### Operational note
+
+- Existing cookies encrypted by the previous ephemeral key ring cannot be recovered; customers and administrators may need to sign in once after this deployment.
+- New sessions will use the persisted key ring across subsequent deployments.
 # Unreleased — Contact page CMS
 
 - Migrated the existing contact-page description, channel copy, service/hosting links, form heading, and success message into the shared CMS.
