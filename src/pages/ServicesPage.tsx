@@ -48,7 +48,7 @@ export function ServicesPage() {
             <span className="service-number">0{index + 1}</span>
             <h3>{ar ? service.title : service.en}</h3>
             <p>{ar ? service.desc : service.enDesc}</p>
-            <strong>{service.price}</strong>
+            <strong>{ar ? service.price : service.priceEn}</strong>
             <button type="button" onClick={() => { update('serviceId', service.id); document.getElementById('quote-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>
               {t('اطلب عرض سعر','Request a quote')} ↗
             </button>
