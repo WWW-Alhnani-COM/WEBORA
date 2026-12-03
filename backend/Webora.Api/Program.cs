@@ -1110,6 +1110,27 @@ admin.MapPost("/auth/logout", async (SignInManager<IdentityUser> signIn) =>
     return Results.NoContent();
 });
 
+admin.MapPost("/support-tickets/{id:guid}/messages", async (Guid id, JsonElement input, ClaimsPrincipal actor, AppDbContext db) =>
+{
+    var message = input.ValueKind == JsonValueKind.Object ? ReadString(input.GetRawText(), "message") : null;
+    if (string.IsNullOrWhiteSpace(message) || message.Length is < 2 or > 4000)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "نص الرد مطلوب بحد أقصى 4000 حرف."));
+    var ticket = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "support-tickets" && !x.Archived);
+    if (ticket is null) return Results.NotFound(new ApiError("TICKET_NOT_FOUND", "تذكرة الدعم غير موجودة."));
+    var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(ticket.Payload) ?? new();
+    var messages = new List<object>();
+    if (payload.TryGetValue("messages", out var existingMessages) && existingMessages.ValueKind == JsonValueKind.Array)
+        messages.AddRange(existingMessages.EnumerateArray().Select(item => (object)item.Clone()));
+    messages.Add(new { sender = "admin", message, createdAt = DateTimeOffset.UtcNow });
+    payload["messages"] = JsonSerializer.SerializeToElement(messages);
+    payload["status"] = JsonSerializer.SerializeToElement("waiting_customer");
+    ticket.Payload = JsonSerializer.Serialize(payload);
+    ticket.UpdatedAt = DateTimeOffset.UtcNow;
+    db.AuditLogs.Add(Audit(actor, "reply", "support-tickets", id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Ok(new { data = ToRecord(ticket) });
+}).RequireAuthorization("Permission:support.write");
+
 var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
 {
     ["orders"] = ["orders.read"], ["products"] = ["catalog.read"], ["categories"] = ["catalog.read"],
