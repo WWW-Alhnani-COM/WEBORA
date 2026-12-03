@@ -3,8 +3,10 @@ import { hostingPlans, services } from '../data/catalog'
 import type { CartLine, Template } from '../types/storefront'
 import type { PageRoute } from '../config/routes'
 
-type Service = (typeof services)[number]
-type HostingPlan = (typeof hostingPlans)[number]
+export type Service = { id:string; title:string; en:string; desc:string; enDesc:string; price:string; priceEn:string }
+export type HostingPlan = { id:string; name:string; en:string; price:number; annualPrice:number; period:string; enPeriod:string; features:string[]; enFeatures:string[]; featured?:boolean }
+export type NavigationItem = { id:string; label:string; labelEn?:string; href:string; group?:string; position?:number }
+export type StoreSettings = { storeName:string; tagline:string; supportEmail:string; whatsapp:string; currency:'SAR'; locale:'ar'|'en' }
 type AccountTab = 'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'
 
 export interface StorefrontState {
@@ -15,6 +17,8 @@ export interface StorefrontState {
   setPage: Dispatch<SetStateAction<PageRoute>>
   templates: Template[]
   services: Service[]
+  navigation: NavigationItem[]
+  storeSettings: StoreSettings
   categories: string[]
   category: string
   setCategory: Dispatch<SetStateAction<string>>
