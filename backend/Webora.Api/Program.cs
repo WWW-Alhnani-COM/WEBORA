@@ -1057,6 +1057,36 @@ customerApi.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrinc
     catch (JsonException) { return (IResult)Results.BadRequest(new ApiError("INVALID_NOTIFICATION", "تعذر قراءة بيانات الإشعار.")); }
 });
 
+customerApi.MapGet("/subscriptions", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "subscriptions" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt)
+        .ToListAsync();
+    var owned = records.Where(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal))
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
+});
+
+customerApi.MapGet("/invoices", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "invoices" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt)
+        .ToListAsync();
+    var owned = records.Where(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal))
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
+});
+
 customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
 {
     var user = await users.GetUserAsync(principal);
@@ -1147,7 +1177,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
     ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
-var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "support-tickets", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
+var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "support-tickets", "subscriptions", "invoices", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
@@ -1615,6 +1645,39 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource == "subscriptions")
+    {
+        var subscriptionStatus = ReadString(payload.GetRawText(), "status");
+        var billingCycle = ReadString(payload.GetRawText(), "billingCycle");
+        var subscriptionPrice = ReadDecimal(payload.GetRawText(), "price");
+        if (string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "customerId"))
+            || string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "planSlug"))
+            || string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "planName"))
+            || subscriptionStatus is not ("pending_payment" or "active" or "suspended" or "cancelled" or "expired")
+            || billingCycle is not ("monthly" or "annual")
+            || !subscriptionPrice.HasValue || subscriptionPrice.Value < 0)
+            return "تحقق من بيانات الاشتراك والعميل والباقة والسعر والحالة.";
+        return null;
+    }
+
+    if (resource == "invoices")
+    {
+        var invoiceNumber = ReadString(payload.GetRawText(), "invoiceNumber")?.Trim();
+        var invoiceStatus = ReadString(payload.GetRawText(), "status");
+        var invoiceTotal = ReadDecimal(payload.GetRawText(), "total");
+        if (string.IsNullOrWhiteSpace(invoiceNumber) || invoiceNumber.Length > 80
+            || string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "customerId"))
+            || !invoiceTotal.HasValue || invoiceTotal.Value < 0
+            || invoiceStatus is not ("draft" or "issued" or "paid" or "overdue" or "void" or "refunded"))
+            return "تحقق من رقم الفاتورة والعميل والإجمالي والحالة.";
+        var invoiceRecords = await db.Records.AsNoTracking()
+            .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
+            .ToListAsync();
+        if (invoiceRecords.Any(x => string.Equals(ReadString(x.Payload, "invoiceNumber"), invoiceNumber, StringComparison.OrdinalIgnoreCase)))
+            return "رقم الفاتورة مستخدم مسبقاً.";
         return null;
     }
 
