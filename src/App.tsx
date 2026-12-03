@@ -20,6 +20,7 @@ type Page = PageRoute
 type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
 type NavigationLink = { id: string; label: string; labelEn: string; target: string; placement: 'main' | 'footer'; position: number }
+type StoreSettings = { storeName: string; tagline: string; taglineEn: string; announcement: string; announcementEn: string; footerDescription: string; footerDescriptionEn: string; whatsapp: string; supportEmail: string }
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
   const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
@@ -28,6 +29,7 @@ function App() {
   const [services, setServices] = useState<Service[]>([])
   const [hostingPlans, setHostingPlans] = useState<HostingPlan[]>([])
   const [navigationLinks, setNavigationLinks] = useState<NavigationLink[]>([])
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>({ storeName: 'WEBORA', tagline: '', taglineEn: '', announcement: 'حلول رقمية تصنع حضورك القادم', announcementEn: 'Digital solutions for what comes next', footerDescription: 'حلول رقمية تُصمم لتناسب طموحك.', footerDescriptionEn: 'Digital solutions designed around your ambition.', whatsapp: '966503104101', supportEmail: '' })
   const [categories, setCategories] = useState<string[]>(['الكل'])
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
@@ -42,6 +44,14 @@ function App() {
   const [accountTab, setAccountTab] = useState<'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
+  useEffect(() => {
+    let active = true
+    api.get<{ data: Partial<StoreSettings> }>('/api/v1/settings/store')
+      .then(response => { if (active) setStoreSettings(current => ({ ...current, ...response.data.data })) })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
   useEffect(() => {
     let active = true
     api.get<{ data: NavigationLink[] }>('/api/v1/content/navigation')
@@ -142,9 +152,9 @@ function App() {
   const changeQty = (id: string, delta: number) => setCart(current => current.map(item => item.id === id ? { ...item, qty: item.qty + delta } : item).filter(item => item.qty > 0))
   const header = (
     <>
-      <div className="announcement"><span className="announcement-dot" />{t('حلول رقمية تصنع حضورك القادم', 'Digital solutions for what comes next')}</div>
+      <div className="announcement"><span className="announcement-dot" />{ar ? (storeSettings.announcement || storeSettings.tagline || 'حلول رقمية تصنع حضورك القادم') : (storeSettings.announcementEn || storeSettings.taglineEn || 'Digital solutions for what comes next')}</div>
       <header className="site-header commerce-header">
-        <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
+        <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
         <nav className="main-nav" aria-label="Main navigation">
           {signedIn && <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}</button>}
           {navigationLinks.filter(link => link.placement === 'main').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}</button>)}
@@ -173,13 +183,13 @@ function App() {
   )
 
   const footer = <footer className="site-footer commerce-footer">
-    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
-    <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
+    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
+    <p>{ar ? storeSettings.footerDescription : (storeSettings.footerDescriptionEn || storeSettings.footerDescription)}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
       {navigationLinks.filter(link => link.placement === 'footer').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}</button>)}
     </nav>
-    <a href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a>
-    <span>© {new Date().getFullYear()} WEBORA</span>
+    <a href={`https://wa.me/${storeSettings.whatsapp || "966503104101"}`} target="_blank" rel="noreferrer">WhatsApp ↗</a>
+    <span>© {new Date().getFullYear()} {storeSettings.storeName || "WEBORA"}</span>
   </footer>
 
   if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminApp />

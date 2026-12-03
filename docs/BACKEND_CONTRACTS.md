@@ -193,3 +193,10 @@ This endpoint records the order only. It does not create a payment session, coll
 - `GET /api/v1/customer/support-tickets/{id}` returns a ticket only when it belongs to the authenticated customer.
 - `POST /api/v1/customer/support-tickets/{id}/messages` appends a customer reply while the ticket is open.
 - Administrators use `GET/PATCH /api/v1/admin/support-tickets` to review and update ticket status, priority, and internal notes, and `POST /api/v1/admin/support-tickets/{id}/messages` to reply. Admin replies move the ticket to `waiting_customer`.
+
+
+## Shared storefront settings
+
+- `GET /api/v1/settings/store` returns the public store name, bilingual taglines, announcement copy, footer description, WhatsApp contact, and locale/currency settings.
+- Administrators update settings through `GET/PUT /api/v1/admin/settings/store`.
+- Settings are stored as a single `settings/store` PostgreSQL record and are consumed by the storefront header and footer.

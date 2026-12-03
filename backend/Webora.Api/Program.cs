@@ -1098,6 +1098,13 @@ app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager
     return Results.Ok(new { data = await AdminDto.Create(user, users) });
 }).AllowAnonymous();
 
+app.MapGet("/api/v1/settings/store", async (AppDbContext db) =>
+{
+    var item = await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
+    return Results.Ok(new { data = item is null ? (object)new { storeName = "WEBORA", whatsapp = "966503104101", currency = "SAR", locale = "ar" } : JsonSerializer.Deserialize<JsonElement>(item.Payload) });
+});
+
 var admin = app.MapGroup("/api/v1/admin").RequireAuthorization("AdminOnly");
 admin.MapGet("/auth/me", async (ClaimsPrincipal principal, UserManager<IdentityUser> users) =>
 {
@@ -1314,9 +1321,27 @@ admin.MapGet("/settings/store", async (AppDbContext db) =>
 }).RequireAuthorization("Permission:settings.read");
 admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
 {
+    if (payload.ValueKind != JsonValueKind.Object)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "إعدادات المتجر غير صالحة."));
+    var raw = payload.GetRawText();
+    var storeName = ReadString(raw, "storeName");
+    var whatsapp = ReadString(raw, "whatsapp")?.Replace(" ", "").Replace("-", "").Replace("+", "");
+    var supportEmail = ReadString(raw, "supportEmail");
+    var locale = ReadString(raw, "locale");
+    var currency = ReadString(raw, "currency");
+    if (string.IsNullOrWhiteSpace(storeName) || storeName.Length > 80
+        || whatsapp is null || !System.Text.RegularExpressions.Regex.IsMatch(whatsapp, "^[0-9]{8,15}$")
+        || (!string.IsNullOrWhiteSpace(supportEmail) && (supportEmail.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(supportEmail, out _)))
+        || locale is not ("ar" or "en") || currency != "SAR")
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "تحقق من اسم المتجر ورقم واتساب وبريد الدعم واللغة والعملة."));
+    foreach (var key in new[] { "tagline", "taglineEn", "announcement", "announcementEn", "footerDescription", "footerDescriptionEn" })
+        if (ReadString(raw, key) is { Length: > 240 })
+            return Results.BadRequest(new ApiError("VALIDATION_ERROR", "أحد النصوص التعريفية يتجاوز 240 حرفاً."));
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     if (item is null) { item = new ResourceRecord { Resource = "settings/store" }; db.Records.Add(item); }
-    item.Payload = payload.GetRawText(); item.UpdatedAt = DateTimeOffset.UtcNow;
+    var normalizedSettings = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(raw) ?? new();
+    normalizedSettings["whatsapp"] = JsonSerializer.SerializeToElement(whatsapp);
+    item.Payload = JsonSerializer.Serialize(normalizedSettings); item.UpdatedAt = DateTimeOffset.UtcNow;
     db.AuditLogs.Add(Audit(actor, "update", "settings/store", item.Id.ToString()));
     await db.SaveChangesAsync();
     return Results.Ok(new { data = JsonSerializer.Deserialize<JsonElement>(item.Payload) });
