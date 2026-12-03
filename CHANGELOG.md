@@ -4,7 +4,7 @@
 - Keep the WEBORA-branded template preview only for templates that do not have an image.
 - Preserve the template badge, card details, and existing navigation/cart behavior.
 
-## Unreleased — Advanced responsive banner placements
+# Unreleased — Advanced responsive banner placements
 
 - Removed the decorative floating WEBORA W artwork from the public hero banner.
 - Added independently managed top-under-header, hero, and between-section banner placements.
@@ -93,7 +93,7 @@
 - Each uploaded image is limited to 4 MiB. Supported types: JPEG, PNG, WebP.
 - The migration preserves existing product/category rows and skips products whose slugs already exist.
 - Production migration execution, upload testing, and Render deployment remain pending CI and review.
-
+ 
 ## Unreleased — Catalog categories and EF Core migration baseline
 
 - Added an EF Core migration baseline compatible with the existing WEBORA Identity and JSONB Records schema.
@@ -142,5 +142,248 @@
 - Restricted public catalog responses to active/published products and categories; archived and draft records remain private.
 - Improved admin product/category forms with status selection, category dropdown, image URL, stock quantity, featured flag, and English category names.
 - Connected the storefront template catalog to live API data; no local sample products are displayed when the database is empty.
-- Validation: GitHub pull-request CI and Render deployment validation pending.
+- Documented catalog endpoint behavior and the current image URL-only limitation.
 
+### Validation
+
+- GitHub pull-request CI and Render deployment validation pending.
+- No product or category records were inserted into production.
+
+## Unreleased — Single WEBORA administrator
+
+- Restricted administrator login and every admin API route to the configured `webora@admin.com` account with the `super_admin` role.
+- Removed specialist-role permission mappings and the role-management API endpoint.
+- Added startup cleanup for legacy specialist roles and any super-admin assignment belonging to a different account; customer/user accounts and business records are retained.
+- Added automated tests for the configured administrator identity, wrong-email denial, legacy-role denial, and wildcard administrator permissions.
+- Documented the required Render environment configuration and operational boundaries.
+
+### Validation
+
+- Automated backend checks will run on this pull request.
+- No production account, password, or database record has been manually changed by this code-editing step.
+- Deployment is pending review, CI, and explicit merge approval.
+
+## Unreleased — Admin API authorization hardening
+
+- Enforced permission policies on admin resource read endpoints and write operations.
+- Separated catalog-manager, content-editor, support-agent, sales-manager, and super-admin capabilities.
+- Restricted store settings, role listing, audit logs, and overview reporting to explicit permissions.
+- Added a .NET 10 backend restore/build GitHub Actions workflow.
+- Documented the current role matrix and implementation boundaries in `docs/ADMIN_ROLE_PERMISSIONS.md`.
+
+### Validation
+
+- Frontend checks passed on the pull request.
+- Backend .NET restore/build validation is running; merge remains blocked pending its result.
+- No production deployment has been triggered.
+
+# Changelog
+
+## Unreleased — foundation
+
+- Added a Vite + React + TypeScript application foundation.
+- Added a responsive WEBORA storefront landing page with Arabic RTL and English LTR switching.
+- Added initial product, custom-services, and hosting sections.
+- Added Render static-site Blueprint configuration for the foundation branch.
+
+### Validation
+
+- Source and deployment configuration added.
+- Production build has not yet been executed in a clean environment.
+
+## Unreleased — Hero image slot
+
+- Added `public/images/hero/` as the dedicated WEBORA hero image directory.
+- Configured the hero to load `webora-hero.webp` from that directory.
+- Preserved the existing CSS-generated orbits, W core, labels, and accents as an overlay above the image.
+- Kept Arabic RTL and English LTR hero copy aligned independently of the image layer.
+- Image asset is intentionally not included yet; add it manually at `public/images/hero/webora-hero.webp`.
+
+
+## Unreleased — Storefront commerce experience
+
+- Expanded the homepage with a featured template catalog, service highlights, and hosting callout.
+- Added searchable and filterable template categories with template detail views.
+- Added custom development service pages and a quote-request form (frontend demonstration only).
+- Added hosting plan comparison and plan selection into the cart (no hosting provisioning).
+- Added customer account preview, cart quantity management, order summary, and demo checkout.
+- Added Arabic RTL and English LTR copy across the storefront flows and responsive layouts.
+- Preserved the WEBORA hero image path and CSS-generated geometry overlay.
+
+### Scope and validation
+
+- Cart, forms, sign-in preview, and demo order state are client-side only; no customer data is sent to a backend.
+- Online payment, real authentication, persistent orders/downloads, subscriptions, and hosting provisioning are not connected.
+- Production build and deployment status remain to be verified.
+
+
+## Unreleased — Global style restoration
+
+- Restored the original global design system, including typography, page structure, navigation, hero, buttons, section layouts, footer, and responsive breakpoints.
+- Kept the newer catalog, service, hosting, account, cart, and checkout styles layered after the global stylesheet instead of replacing it.
+- Preserved the WEBORA hero image and CSS geometry overlay styles.
+- Validation: source-level stylesheet review completed; production build and visual browser verification remain pending.
+
+## Unreleased — Hero and responsive styling correction
+
+- Added explicit positioning, sizing, and layering for the hero image and CSS-generated artwork overlay.
+- Prevented the hero section from retaining an oversized minimum height on small screens.
+- Validation: checked that every literal JSX class used by the storefront has a matching stylesheet selector except the two hero media classes now added; Render production build will validate on deployment.
+
+
+## Unreleased — Complete storefront journeys
+
+- Expanded the template catalog with education, travel, and SaaS categories and added AI automation and WhatsApp assistant services.
+- Added homepage category discovery links and account navigation tabs for overview, orders, downloads, subscriptions, and support.
+- Added monthly/yearly hosting plan selection and a domain-format checker that clearly does not claim live availability.
+- Added a clearly labelled demo coupon flow and updated cart/checkout totals.
+- Added responsive styling for the new category, billing, domain, coupon, and account components.
+- All account, quote, coupon, cart, and checkout interactions remain frontend-only; no real authentication, payment, order persistence, domain registration, or hosting provisioning is claimed.
+
+
+## Unreleased — Frontend architecture foundation
+
+- Added typed API contracts and a centralized fetch client with configurable base URL, optional bearer-token provider, JSON handling, and normalized API errors.
+- Added domain types for digital products, service requests, checkout contacts, customer orders, and subscriptions.
+- Added a central route registry and browser-history navigation for storefront pages.
+- Added customer-facing About, Contact, FAQ, Blog, Privacy, Terms, Licenses, and Refund information routes with clearly marked legal/content placeholders.
+- Persisted the shopping cart locally for continuity between page reloads; no credentials or payment details are stored.
+- Added a safe browser-storage utility and root environment example for future API configuration.
+- Configured the Render static site to rewrite application routes to the SPA entry point.
+- Added architecture and integration notes below.
+
+### Validation and integration boundary
+
+- API base URL remains unset; no backend endpoints, authentication provider, payment gateway, domain registrar, or hosting provider is connected.
+- Existing catalog and plan content remains frontend presentation data pending migration to API-backed repositories.
+- Browser routing, storage, and build validation must be verified by the pull-request build and deployed preview.
+
+
+## Unreleased — Frontend architecture hardening
+
+- Corrected trailing-slash normalization for browser routes and API base URLs.
+- Added direct, shareable template detail paths and restored template selection on browser navigation.
+- Hardened API response parsing and FormData handling for browser and non-browser test environments.
+- Versioned local cart storage with a safe one-time migration path for existing prototype data.
+- Added a centralized proposed API endpoint map and reusable loading/error/empty state component.
+- These endpoint paths are frontend contracts only; they do not imply that backend routes exist or are connected.
+
+
+## Unreleased — Frontend module separation
+
+- Moved storefront template, category, service, and hosting-plan definitions into `src/data/catalog.ts`.
+- Moved cart and template view models into shared TypeScript contracts.
+- Kept page presentation data separate from the API client so it can be replaced by API-backed repositories later.
+
+- Extracted catalog presentation data and shared storefront types into dedicated modules.
+- Added a pull-request build workflow that installs dependencies and runs the TypeScript/Vite production build.
+
+
+## Unreleased — Independent storefront pages and reusable components
+
+- Extracted the home, template catalog, services/quote, hosting, cart, checkout, customer account, and informational content screens into dedicated page modules under `src/pages/`.
+- Added a shared storefront state context so page modules consume the same navigation, locale, cart, and interaction state without duplicating application state.
+- Extracted the template product card into a reusable catalog component under `src/components/catalog/`.
+- Kept the existing Arabic RTL / English LTR behavior, route handling, local cart persistence, and demo-only checkout boundaries.
+- No backend, payment gateway, authentication provider, domain registrar, or hosting provisioning was connected by this refactor.
+
+
+## Unreleased — Premium mobile and customer experience
+
+- Added an accessible mobile hamburger navigation with an animated drawer, backdrop, locale switch, and direct links to storefront and customer destinations.
+- Reworked the homepage hero into a touch-enabled carousel with timed transitions, previous/next controls, slide indicators, and responsive layout.
+- Rebuilt the customer sign-in and account workspace with a dedicated authentication layout, customer sidebar, overview metrics, orders, downloads, subscriptions, and support sections.
+- Removed preview/demo wording from customer-facing account screens and replaced it with concise storefront language and meaningful empty states.
+- Kept authentication and customer records unconnected pending the future backend/API integration; no live account or order data is fabricated.
+
+### Validation
+- Source changes committed to a dedicated feature branch.
+- TypeScript and production build validation pending the pull-request workflow.
+
+
+## Unreleased — Homepage build fix
+
+- Replaced the accidentally embedded literal `\\n` sequence in the homepage carousel effect with a valid line break.
+- Restored the intended reduced-motion guard followed by the carousel interval setup and cleanup.
+- Validation: TypeScript and Vite production build are being run through the repository pull-request workflow.
+
+
+## Unreleased — Responsive customer account layout
+
+- Refined the complete customer account experience for narrow phones, larger phones, tablets, laptops, and desktop widths.
+- Added tablet layout transitions, horizontally scrollable account navigation, and responsive sign-in panel stacking.
+- Hardened account content against long email addresses, wrapping text, constrained controls, and narrow viewport overflow.
+- Improved small-screen spacing and card layouts while preserving Arabic RTL, English LTR, and the existing visual identity.
+- Added reduced-motion handling for account-page transitions and animations.
+- Validation: GitHub pull-request workflow will run the TypeScript and production build; viewport-level visual verification remains to be performed after deployment.
+
+
+## Unreleased — Frontend completion and hosted checkout readiness
+
+- Replaced customer-facing demo checkout with a provider-neutral hosted checkout session flow; the browser never collects card numbers or CVV.
+- Added a typed payment-provider adapter, checkout-session request/response contracts, HTTPS redirect validation, and server-verified payment-return status handling.
+- Added real API-backed quote requests, contact/support submissions, customer registration, login, password-reset requests, and session restoration states.
+- Expanded About, Contact, FAQ, Blog, Privacy, Terms, Licences, and Refund pages with bilingual content and navigable calls to action.
+- Added a dedicated 404 page for unknown routes and improved cancelled-checkout feedback.
+- Removed the hard-coded demonstration coupon so the cart does not display an unverified discount.
+- Added loading, success, error, empty-cart, and payment-status feedback states across key customer journeys.
+- Added responsive styling for legal documents, contact forms, editorial cards, checkout feedback, and payment result states.
+- Added `docs/BACKEND_CONTRACTS.md` covering customer identity, catalog, service requests, hosting, checkout, hosted payments, CMS, security, and webhook requirements.
+- Payment credentials, provider SDKs, order totals, and payment confirmation remain backend responsibilities. No card data is collected in the storefront.
+
+### Validation
+- GitHub pull-request workflow and production build pending.
+- Manual viewport and browser-flow verification pending CI/deployment availability.
+
+
+## Unreleased — WEBORA administration frontend
+
+- Added a dedicated responsive administration workspace at `/admin`, separated from the public storefront.
+- Added administrator sign-in, session restoration, and sign-out using server-managed cookies.
+- Added dashboard metrics and management screens for orders, products, categories, services, hosting plans, coupons/promotions, payments, domains, quote requests, customers, subscriptions, invoices, support tickets, CMS pages, articles, banners, navigation, reports, roles, audit logs, and store identity.
+- Added API-backed search, pagination, and create/edit/delete interactions for products, categories, services, hosting plans, promotions, pages, articles, banners, navigation links, and store identity, with loading, empty, success, and error states.
+- Added admin endpoint constants and a backend hand-off contract covering authentication, authorization, resource APIs, validation, and audit requirements.
+- The interface never fabricates business records or dashboard metrics; it displays server responses only.
+
+### Validation and integration boundary
+
+- Admin endpoints are frontend contracts and must be implemented by the backend before live administration can operate.
+- Configure `VITE_API_BASE_URL` in Render before using the admin workspace.
+- Build validation and browser-level responsive verification are pending the pull-request workflow and preview deployment.
+
+
+## Unreleased — ASP.NET Core backend foundation
+
+- Added a .NET 9 ASP.NET Core API project with PostgreSQL/EF Core and ASP.NET Core Identity.
+- Added secure administrator cookie sign-in/out, role-gated admin routes, login lockout, explicit CORS configuration, and Origin validation.
+- Added contract-based admin list endpoints, editable resource endpoints, store settings, live database aggregates, roles, audit log reads, and audit writes.
+- Added Docker deployment files and environment-variable setup documentation. No credentials or sample business records are committed.
+- The current generic JSONB store is a foundation only; commerce workflows, domain-specific validation, per-permission authorization, and payment integrations remain outstanding.
+- Validation: source reviewed; a local .NET build could not be run because the current execution environment does not have the .NET SDK installed.
+
+## Unreleased — Database readiness health endpoint
+
+- Kept `/health` as the lightweight API liveness endpoint.
+- Added `/health/ready` to verify that the API can establish a connection to PostgreSQL.
+- Returns HTTP 200 with `status: ready` and `database: connected` when the database is reachable.
+- Returns HTTP 503 with a generic unhealthy response when the database cannot be reached; internal exception details are logged server-side and are not exposed to clients.
+- Validation: source-level review completed; build and live endpoint verification are pending deployment.
+
+
+## Unreleased — One-time administrator password recovery
+
+- Added an anonymous recovery endpoint that remains disabled unless `ADMIN_PASSWORD_RECOVERY_TOKEN` is configured with at least 32 characters.
+- Requires the recovery secret in a dedicated request header, compares it in constant time, and only permits recovery of the existing `super_admin` account.
+- Uses ASP.NET Core Identity password-reset tokens and the configured password policy; never stores or logs the new password or recovery secret.
+- Persists one-time token consumption in the administrator's Identity token store and returns a generic response.
+- Added operator instructions for configuring a temporary Render secret, performing the reset, and immediately removing the secret.
+- Validation: source review completed; .NET build and live recovery/login tests remain pending deployment and operator configuration.
+
+
+## Unreleased — Mobile administrator password recovery
+
+- Added a standalone, responsive Arabic recovery page at `/admin-recovery/` so administrators can submit the one-time recovery request from a phone browser without a terminal.
+- The page sends the recovery token only in the required HTTPS request header and sends the new password in the JSON body; it does not write either value to browser storage or the URL.
+- Clears both sensitive fields after each attempt and provides status-specific guidance for invalid, disabled, already-used, and password-policy responses.
+- Kept the new password out of public source files; the administrator enters it directly on the recovery page.
+- Validation: source-level review completed; the Render preview build and browser-based recovery flow remain pending the pull-request checks and deployment.
