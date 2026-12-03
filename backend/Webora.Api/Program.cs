@@ -212,6 +212,32 @@ app.MapGet("/api/v1/hosting/plans", async (AppDbContext db) =>
     return Results.Ok(new { data = visible, meta = new { total = visible.Length } });
 });
 
+app.MapGet("/api/v1/content/pages/{slug}", async (string slug, AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "content/pages" && !x.Archived)
+        .ToListAsync();
+    var page = records.FirstOrDefault(x => IsPublished(x.Payload)
+        && string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase));
+    return page is null
+        ? Results.NotFound(new ApiError("CONTENT_NOT_FOUND", "الصفحة غير موجودة أو غير منشورة."))
+        : Results.Ok(new { data = ToRecord(page) });
+});
+
+app.MapGet("/api/v1/content/articles", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "content/articles" && !x.Archived)
+        .ToListAsync();
+    var articles = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenByDescending(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = articles, meta = new { total = articles.Length } });
+});
+
+
 
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
