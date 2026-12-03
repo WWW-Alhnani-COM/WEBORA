@@ -1158,6 +1158,53 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         return null;
     }
 
+    if (resource == "content/navigation")
+    {
+        var navigationTarget = ReadString(payload.GetRawText(), "target");
+        var navigationPlacement = ReadString(payload.GetRawText(), "placement");
+        var allowedNavigationTargets = new HashSet<string>(["home", "templates", "services", "hosting", "about", "contact", "faq", "blog", "privacy", "terms", "licenses", "refunds"], StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "label"))
+            || string.IsNullOrWhiteSpace(ReadString(payload.GetRawText(), "labelEn")))
+            return "اسم الرابط بالعربية والإنجليزية مطلوب.";
+        if (string.IsNullOrWhiteSpace(navigationTarget) || !allowedNavigationTargets.Contains(navigationTarget))
+            return "وجهة رابط التنقل غير مسموح بها.";
+        if (navigationPlacement is not ("main" or "footer"))
+            return "مكان الرابط يجب أن يكون القائمة الرئيسية أو التذييل.";
+        var navigationPosition = ReadInteger(payload.GetRawText(), "position");
+        if (!navigationPosition.HasValue || navigationPosition.Value < 1)
+            return "ترتيب الرابط يجب أن يبدأ من 1.";
+        var navigationStatus = ReadString(payload.GetRawText(), "status");
+        if (navigationStatus is not ("active" or "draft" or "published"))
+            return "حالة الرابط غير صالحة.";
+        var navigationRecords = await db.Records.AsNoTracking()
+            .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
+            .ToListAsync();
+        if (navigationRecords.Any(x =>
+            string.Equals(ReadString(x.Payload, "target"), navigationTarget, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(ReadString(x.Payload, "placement"), navigationPlacement, StringComparison.OrdinalIgnoreCase)))
+            return "وجهة الرابط موجودة مسبقاً في هذا الموضع.";
+        return null;
+    }
+
+    if (resource is "content/pages" or "content/articles")
+    {
+        var contentRaw = payload.GetRawText();
+        var contentSlug = ReadString(contentRaw, "slug")?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(contentSlug) || !System.Text.RegularExpressions.Regex.IsMatch(contentSlug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+            return "معرّف المحتوى مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
+        if (string.IsNullOrWhiteSpace(ReadString(contentRaw, "title")) || string.IsNullOrWhiteSpace(ReadString(contentRaw, "titleEn")))
+            return "العنوان بالعربية والإنجليزية مطلوب.";
+        var contentStatus = ReadString(contentRaw, "status");
+        if (contentStatus is not ("active" or "draft" or "published"))
+            return "حالة المحتوى يجب أن تكون منشوراً أو مسودة.";
+        var contentRecords = await db.Records.AsNoTracking()
+            .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
+            .ToListAsync();
+        if (contentRecords.Any(x => string.Equals(ReadString(x.Payload, "slug"), contentSlug, StringComparison.OrdinalIgnoreCase)))
+            return "معرّف المحتوى مستخدم مسبقاً.";
+        return null;
+    }
+
     if (resource is "services" or "hosting/plans")
     {
         var raw = payload.GetRawText();
