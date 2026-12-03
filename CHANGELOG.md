@@ -1,3 +1,9 @@
+# Unreleased — Template card image and fallback presentation
+
+- Show the uploaded template image as the card preview without the decorative browser frame or text overlay.
+- Keep the WEBORA-branded template preview only for templates that do not have an image.
+- Preserve the template badge, card details, and existing navigation/cart behavior.
+
 # Unreleased — Advanced responsive banner placements
 
 - Removed the decorative floating WEBORA W artwork from the public hero banner.
