@@ -1,3 +1,12 @@
+# Unreleased — Admin roles overview
+
+- Implemented the missing `GET /api/v1/admin/roles` endpoint used by the roles and permissions section.
+- The endpoint reads actual ASP.NET Identity roles, member counts, and role permission claims.
+- The current sole-administrator model remains read-only; this change does not add role creation or privilege escalation controls.
+
+### Validation and deployment
+
+- Render build and admin UI verification are pending.
 # Unreleased — Customer subscriptions and invoices
 
 - Added authenticated customer subscription and invoice listing endpoints scoped to the signed-in customer ID.
