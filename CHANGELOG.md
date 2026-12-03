@@ -1,3 +1,9 @@
+# Unreleased — Full-width responsive template images
+
+- Made template card images span the full preview width with no internal side padding.
+- Preserved each image's intrinsic aspect ratio so the complete image remains visible without cropping or distortion.
+- Kept the branded fallback preview for templates without an image and preserved badges and card actions.
+
 # Unreleased — Template card image and fallback presentation
 
 - Show the uploaded template image as the card preview without the decorative browser frame or text overlay.
