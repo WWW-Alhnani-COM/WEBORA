@@ -1,3 +1,15 @@
+# Unreleased — Customer support ticket workflow
+
+- Added authenticated customer support ticket creation, listing, detail, and reply endpoints.
+- Tickets and conversation messages are stored in PostgreSQL and scoped to the owning customer.
+- Customers cannot read or reply to another customer's ticket and cannot reply after a ticket is resolved or closed.
+- Added administrator status/priority management, conversation viewing, and reply support with audit logging.
+- Replaced the account portal's static WhatsApp-only support panel with an in-site ticket workflow.
+
+### Validation and deployment
+
+- Render build and live customer/admin ticket workflow verification are pending.
+- Outbound email, WhatsApp, SMS, and push notifications are not part of this change.
 # Unreleased — Customer profile management
 
 - Added authenticated customer profile read/update endpoints backed by PostgreSQL.
