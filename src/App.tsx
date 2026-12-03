@@ -183,13 +183,13 @@ function App() {
   )
 
   const footer = <footer className="site-footer commerce-footer">
-    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
+    <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
     <p>{ar ? storeSettings.footerDescription : (storeSettings.footerDescriptionEn || storeSettings.footerDescription)}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
       {navigationLinks.filter(link => link.placement === 'footer').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}</button>)}
     </nav>
     <a href={`https://wa.me/${storeSettings.whatsapp || "966503104101"}`} target="_blank" rel="noreferrer">WhatsApp ↗</a>
-    <span>© {new Date().getFullYear()} WEBORA</span>
+    <span>© {new Date().getFullYear()} {storeSettings.storeName || "WEBORA"}</span>
   </footer>
 
   if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminApp />
