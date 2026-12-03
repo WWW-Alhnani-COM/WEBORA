@@ -153,8 +153,10 @@ export function AdminApp(){
   }
   setLoading(true);setError('')
   try{
-   if(editing?.id!==undefined && section==='support' && String(values.reply??'').trim())
+   if(editing?.id!==undefined && section==='support' && String(values.reply??'').trim()){
     await api.post('/api/v1/admin/support-tickets/'+encodeURIComponent(String(editing.id))+'/messages',{message:String(values.reply).trim()})
+    if(body.status!=='closed'&&body.status!=='resolved')body.status='waiting_customer'
+   }
    if(editing?.id!==undefined)await api.patch(resource.path+'/'+encodeURIComponent(String(editing.id)),body)
    else await api.post(resource.path,body)
    setCreating(false);setEditing(null);setNotice('تم حفظ التغييرات');await load()
