@@ -9,6 +9,7 @@ type AccountTab = 'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptio
 export interface StorefrontState {
   page: PageRoute
   ar: boolean
+  whatsapp: string
   t: (arabic: string, english: string) => string
   navigate: (next: PageRoute) => void
   setPage: Dispatch<SetStateAction<PageRoute>>
