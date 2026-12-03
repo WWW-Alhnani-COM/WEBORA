@@ -165,3 +165,14 @@ Accepts `name`, `email`, `subject`, and `message`. The API validates the fields 
 Accepts `name`, `email`, `serviceId` (published service slug), optional `budget`, and `details`. The API verifies that the referenced service is currently published and stores the submission in `service-requests` with initial status `new`.
 
 Both endpoints return a created record identifier and do not expose submitted personal data in the response. Administrators can review and update workflow status and internal notes through the admin resource endpoints.
+
+
+## Checkout and order creation
+
+### POST `/api/v1/checkout` (authenticated customer)
+
+Accepts a customer contact object and cart items. The server verifies the authenticated customer role, validates customer details, resolves every template and hosting plan from published database records, and calculates prices and totals server-side. Client-supplied template prices are not trusted; hosting prices must match the current monthly or annual database price.
+
+A successful request creates an `orders` record with a unique order number, customer identity, normalized line items, `status=pending_payment`, `paymentStatus=not_started`, and `fulfillmentStatus=unfulfilled`. The response returns the order ID, order number, total, currency, and initial states.
+
+This endpoint records the order only. It does not create a payment session, collect money, or mark the order paid. Payment gateway sessions and verified provider webhooks are a separate integration.
