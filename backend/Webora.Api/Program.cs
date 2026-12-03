@@ -938,6 +938,104 @@ customerApi.MapPut("/profile", async (JsonElement input, ClaimsPrincipal princip
     return Results.Ok(new { data = new { name, email = user.Email, phone, country } });
 });
 
+customerApi.MapGet("/support-tickets", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "support-tickets" && !x.Archived)
+        .OrderByDescending(x => x.CreatedAt)
+        .ToListAsync();
+    var owned = records.Where(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal))
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
+});
+
+customerApi.MapPost("/support-tickets", async (JsonElement input, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    if (input.ValueKind != JsonValueKind.Object)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "بيانات التذكرة غير صالحة."));
+    var raw = input.GetRawText();
+    var subject = ReadString(raw, "subject");
+    var message = ReadString(raw, "message");
+    var category = ReadString(raw, "category") ?? "general";
+    var claims = await users.GetClaimsAsync(user);
+    var customerName = claims.FirstOrDefault(x => x.Type == CustomerAuthRules.DisplayNameClaim)?.Value ?? user.UserName;
+    if (string.IsNullOrWhiteSpace(subject) || subject.Length is < 4 or > 160
+        || string.IsNullOrWhiteSpace(message) || message.Length is < 10 or > 4000
+        || category.Length > 60)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "عنوان التذكرة والرسالة مطلوبان ويجب التحقق من طولهما."));
+    var now = DateTimeOffset.UtcNow;
+    var ticket = new ResourceRecord
+    {
+        Resource = "support-tickets",
+        Payload = JsonSerializer.Serialize(new
+        {
+            customerId = user.Id,
+            customerName,
+            customerEmail = user.Email,
+            subject,
+            category,
+            priority = "normal",
+            status = "open",
+            messages = new[] { new { sender = "customer", message, createdAt = now } },
+            createdAt = now
+        })
+    };
+    db.Records.Add(ticket);
+    db.AuditLogs.Add(Audit(principal, "create", "support-tickets", ticket.Id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/customer/support-tickets/{ticket.Id}", new { data = new { id = ticket.Id, status = "open" } });
+});
+
+customerApi.MapGet("/support-tickets/{id:guid}", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var ticket = await db.Records.AsNoTracking()
+        .FirstOrDefaultAsync(x => x.Id == id && x.Resource == "support-tickets" && !x.Archived);
+    if (ticket is null || !string.Equals(ReadString(ticket.Payload, "customerId"), user.Id, StringComparison.Ordinal))
+        return Results.NotFound(new ApiError("TICKET_NOT_FOUND", "تذكرة الدعم غير موجودة."));
+    return Results.Ok(new { data = ToRecord(ticket) });
+});
+
+customerApi.MapPost("/support-tickets/{id:guid}/messages", async (Guid id, JsonElement input, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var message = input.ValueKind == JsonValueKind.Object ? ReadString(input.GetRawText(), "message") : null;
+    if (string.IsNullOrWhiteSpace(message) || message.Length is < 2 or > 4000)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "نص الرسالة مطلوب بحد أقصى 4000 حرف."));
+    var ticket = await db.Records.FirstOrDefaultAsync(x => x.Id == id && x.Resource == "support-tickets" && !x.Archived);
+    if (ticket is null || !string.Equals(ReadString(ticket.Payload, "customerId"), user.Id, StringComparison.Ordinal))
+        return Results.NotFound(new ApiError("TICKET_NOT_FOUND", "تذكرة الدعم غير موجودة."));
+    var status = ReadString(ticket.Payload, "status");
+    if (status is "closed" or "resolved")
+        return Results.BadRequest(new ApiError("TICKET_CLOSED", "هذه التذكرة مغلقة. افتح تذكرة جديدة لمتابعة الموضوع."));
+    var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(ticket.Payload) ?? new();
+    var messages = new List<object>();
+    if (payload.TryGetValue("messages", out var existingMessages) && existingMessages.ValueKind == JsonValueKind.Array)
+        messages.AddRange(existingMessages.EnumerateArray().Select(item => (object)item.Clone()));
+    messages.Add(new { sender = "customer", message, createdAt = DateTimeOffset.UtcNow });
+    payload["messages"] = JsonSerializer.SerializeToElement(messages);
+    payload["status"] = JsonSerializer.SerializeToElement("open");
+    ticket.Payload = JsonSerializer.Serialize(payload);
+    ticket.UpdatedAt = DateTimeOffset.UtcNow;
+    db.AuditLogs.Add(Audit(principal, "reply", "support-tickets", id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Ok(new { data = ToRecord(ticket) });
+});
+
 customerApi.MapGet("/notifications", async (HttpRequest request, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
 {
     var user = await users.GetUserAsync(principal);
