@@ -145,7 +145,7 @@ export function AdminApp(){
    const v=values[f.key]??''
    body[f.key]=f.type==='number'?(v===''?null:Number(v))
     :f.type==='datetime-local'?(v?new Date(v).toISOString():null)
-    :f.key==='features'||f.key==='enFeatures'?v.split(/\\r?\\n/).map(item=>item.trim()).filter(Boolean)
+    :f.key==='features'||f.key==='enFeatures'?v.split(/\r?\n/).map(item=>item.trim()).filter(Boolean)
     :v==='true'?true:v==='false'?false:v
   }
   setLoading(true);setError('')
