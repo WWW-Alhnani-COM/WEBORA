@@ -7,7 +7,7 @@
 - Completed admin editors for bilingual services, hosting plans, CMS pages/articles, and grouped navigation links; corrected singleton store settings to use its actual GET/PUT API contract.
 - Added validation for slugs, pricing, CMS content size, internal navigation paths, supported currency, and default locale.
 - Added a one-time, marker-protected migration of existing visible services, hosting plans, navigation, About/FAQ pages, and three blog cards into PostgreSQL. Existing records are preserved.
-- Published CMS page records override the legacy page presentation; legal policy pages retain their existing copy until an administrator publishes approved CMS replacements.
+- Migrated the current bilingual About, FAQ, privacy, terms, licence, and refund pages into published CMS records so all of these pages are now database-backed and editable.
 
 ### Validation
 
