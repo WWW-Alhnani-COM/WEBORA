@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.DataProtection;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +21,18 @@ if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || 
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
-builder.Services.AddDataProtection().SetApplicationName("WEBORA").PersistKeysToDbContext<AppDbContext>();
+var dataProtectionCertificateBase64 = builder.Configuration["DATA_PROTECTION_CERTIFICATE_BASE64"];
+var dataProtectionCertificatePassword = builder.Configuration["DATA_PROTECTION_CERTIFICATE_PASSWORD"];
+if (string.IsNullOrWhiteSpace(dataProtectionCertificateBase64) || string.IsNullOrWhiteSpace(dataProtectionCertificatePassword))
+    throw new InvalidOperationException("Persistent Data Protection certificate configuration is required.");
+var dataProtectionCertificate = X509CertificateLoader.LoadPkcs12(
+    Convert.FromBase64String(dataProtectionCertificateBase64),
+    dataProtectionCertificatePassword,
+    X509KeyStorageFlags.EphemeralKeySet);
+builder.Services.AddDataProtection()
+    .SetApplicationName("WEBORA")
+    .PersistKeysToDbContext<AppDbContext>()
+    .ProtectKeysWithCertificate(dataProtectionCertificate);
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
     o.Password.RequiredLength = 12;
