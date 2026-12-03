@@ -1,3 +1,16 @@
+# Unreleased — Database-managed legal pages and navigation
+
+- Migrated the existing privacy, terms, licences, and refunds pages into PostgreSQL with Arabic and English section content.
+- Seeded the existing main-navigation and footer links as editable database records.
+- Added a public navigation endpoint and changed desktop navigation, mobile navigation, and footer links to load from PostgreSQL.
+- Expanded navigation management with bilingual labels, target route, placement, order, and publication state.
+- Added server-side validation for navigation targets, placement, order, unique route/placement pairs, and CMS page/article slugs and bilingual titles.
+- The migration inserts only missing page slugs and navigation target/placement pairs and preserves administrator-managed content.
+
+### Validation and deployment
+
+- Migration payload JSON has been syntax-checked; deployment build and production database execution are pending.
+- Contact-message and service-quote request persistence are still separate backend work items.
 # Unreleased — Database-managed public content
 
 - Migrated the existing About page, FAQ entries, blog page metadata, and three existing blog cards into PostgreSQL records using an idempotent seed migration.

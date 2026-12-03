@@ -19,6 +19,7 @@ type Language = 'ar' | 'en'
 type Page = PageRoute
 type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
+type NavigationLink = { id: string; label: string; labelEn: string; target: string; placement: 'main' | 'footer'; position: number }
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
   const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
@@ -26,6 +27,7 @@ function App() {
   const [templates, setTemplates] = useState<Template[]>([])
   const [services, setServices] = useState<Service[]>([])
   const [hostingPlans, setHostingPlans] = useState<HostingPlan[]>([])
+  const [navigationLinks, setNavigationLinks] = useState<NavigationLink[]>([])
   const [categories, setCategories] = useState<string[]>(['الكل'])
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
@@ -40,6 +42,14 @@ function App() {
   const [accountTab, setAccountTab] = useState<'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
+  useEffect(() => {
+    let active = true
+    api.get<{ data: NavigationLink[] }>('/api/v1/content/navigation')
+      .then(response => { if (active) setNavigationLinks(response.data.data ?? []) })
+      .catch(() => { if (active) setNavigationLinks([]) })
+    return () => { active = false }
+  }, [])
+
   useEffect(() => { let active = true; api.get<{ data?: { email?: string } }>('/api/v1/auth/me').then(response => { if (active && response.data.data?.email) { setAccountEmail(response.data.data.email); setSignedIn(true) } }).catch(() => undefined); return () => { active = false } }, [])
 
   useEffect(() => {
@@ -137,9 +147,7 @@ function App() {
         <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
         <nav className="main-nav" aria-label="Main navigation">
           {signedIn && <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}</button>}
-          <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}</button>
-          <button onClick={() => navigate('services')}>{t('الخدمات','Services')}</button>
-          <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}</button>
+          {navigationLinks.filter(link => link.placement === 'main').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}</button>)}
         </nav>
         <div className="header-actions">
           <button className="language-switch" onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'EN' : 'عربي'} ↗</button>
@@ -154,14 +162,11 @@ function App() {
       <div className={mobileMenuOpen ? 'mobile-menu-backdrop is-visible' : 'mobile-menu-backdrop'} onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
       <nav id="mobile-navigation" className={mobileMenuOpen ? 'mobile-navigation is-open' : 'mobile-navigation'} aria-label={t('التنقل الرئيسي','Primary navigation')} aria-hidden={!mobileMenuOpen}>
         <div className="mobile-navigation-head"><span>{t('القائمة الرئيسية','MAIN MENU')}</span><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label={t('إغلاق القائمة','Close menu')}>×</button></div>
-        <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}<span>↗</span></button>
-        <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}<span>↗</span></button>
-        <button onClick={() => navigate('services')}>{t('الخدمات','Services')}<span>↗</span></button>
-        <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}<span>↗</span></button>
+        {navigationLinks.filter(link => link.placement === 'main').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}<span>↗</span></button>)}
         <div className="mobile-navigation-divider" />
         <button onClick={() => navigate('account')}>{t('حسابي','My account')}<span>♙</span></button>
         <button onClick={() => navigate('cart')}>{t('سلة التسوق','Shopping cart')}<span>{count}</span></button>
-        <button onClick={() => navigate('contact')}>{t('تواصل معنا','Contact us')}<span>↗</span></button>
+        
         <div className="mobile-navigation-locale"><span>{t('اللغة','Language')}</span><button onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'English' : 'العربية'} ↗</button></div>
       </nav>
     </>
@@ -171,9 +176,7 @@ function App() {
     <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
     <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
-      {(['about','contact','faq','blog','privacy','terms','licenses','refunds'] as const).map(route => <button key={route} onClick={() => navigate(route)}>{({
-        about:t('من نحن','About'),contact:t('اتصل بنا','Contact'),faq:t('الأسئلة الشائعة','FAQ'),blog:t('المدونة','Blog'),privacy:t('الخصوصية','Privacy'),terms:t('الشروط','Terms'),licenses:t('التراخيص','Licenses'),refunds:t('الاسترداد','Refunds')
-      })[route]}</button>)}
+      {navigationLinks.filter(link => link.placement === 'footer').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}</button>)}
     </nav>
     <a href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a>
     <span>© {new Date().getFullYear()} WEBORA</span>
