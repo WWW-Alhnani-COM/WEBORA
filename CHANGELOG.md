@@ -1,3 +1,20 @@
+# Unreleased — Storefront content and identity integration
+
+- Added public PostgreSQL-backed endpoints for published services, hosting plans, CMS pages, articles, navigation links, and allowlisted store identity.
+- Connected the storefront service and hosting sections to the live API instead of local catalog arrays.
+- Connected header, mobile navigation, and footer links to published navigation records managed by the admin panel.
+- Connected the store name, tagline, WhatsApp contact, support email, currency, and default locale to the shared store settings record.
+- Completed admin editors for bilingual services, hosting plans, CMS pages/articles, and grouped navigation links; corrected singleton store settings to use its actual GET/PUT API contract.
+- Added validation for slugs, pricing, CMS content size, internal navigation paths, supported currency, and default locale.
+- Added a one-time, marker-protected migration of existing visible services, hosting plans, navigation, About/FAQ pages, and three blog cards into PostgreSQL. Existing records are preserved.
+- Published CMS page records override the legacy page presentation; legal policy pages retain their existing copy until an administrator publishes approved CMS replacements.
+
+### Validation
+
+- Source-level API and UI integration review completed.
+- GitHub Actions frontend/backend checks and Render deployment validation are pending the pull request.
+- No production database was modified during this code-editing step; the one-time migration runs only after the backend change is deployed and starts.
+
 # Unreleased — Full-bleed template card images
 
 - Changed uploaded template images to `object-fit: cover` so they fill the fixed card preview without empty bands.
