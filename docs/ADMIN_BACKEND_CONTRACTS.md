@@ -87,3 +87,8 @@ Responses should include stable `id` values and readable `name` or `title` field
 - If no admin session exists, show the sign-in form.
 - Lists show backend records only; empty and failed responses are distinct.
 - The current UI supports list/search/pagination and basic CRUD for products, categories, services, hosting plans, promotions, CMS pages, articles, banners, navigation links, and store identity. Orders, payment, domain, subscription, customer, support, role, report, and audit views are read-only until dedicated workflow actions are specified. Financial and workflow state transitions need dedicated backend actions rather than generic CRUD.
+
+
+## Roles overview
+
+`GET /api/v1/admin/roles` returns Identity role IDs, names, member counts, and assigned permission claim values. It is a read-only overview consistent with the current sole-administrator security model; role mutation is intentionally not exposed.
