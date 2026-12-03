@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../lib/api'
+import './customer-support.css'
 
 type SupportMessage = { sender: string; message: string; createdAt: string }
 type SupportTicket = {
