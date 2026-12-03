@@ -186,6 +186,33 @@ app.MapGet("/api/v1/content/banners", async (AppDbContext db) =>
 });
 
 
+app.MapGet("/api/v1/services", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "services" && !x.Archived)
+        .ToListAsync();
+    var visible = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenBy(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = visible, meta = new { total = visible.Length } });
+});
+
+app.MapGet("/api/v1/hosting/plans", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "hosting/plans" && !x.Archived)
+        .ToListAsync();
+    var visible = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenBy(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = visible, meta = new { total = visible.Length } });
+});
+
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
