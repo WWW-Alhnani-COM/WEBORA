@@ -571,6 +571,65 @@ using (var scope = app.Services.CreateScope())
 }
 
 
+// Migrate the existing visible services, hosting plans, and navigation into PostgreSQL once.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var marker = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Resource == "content/storefront-baseline" && !x.Archived);
+    if (marker is null)
+    {
+        if (!await db.Records.AnyAsync(x => x.Resource == "services" && !x.Archived))
+        {
+            var services = new[]
+            {
+                new { name="تصميم وتطوير المواقع", nameEn="Website design & development", slug="web", description="مواقع تعريفية وتجارية سريعة ومتجاوبة بهوية تناسب نشاطك.", descriptionEn="Responsive business and commercial websites tailored to your brand.", startingPrice=500, priceLabel="يبدأ من 500 ر.س", priceLabelEn="From SAR 500", position=1, status="active" },
+                new { name="تطوير المتاجر الإلكترونية", nameEn="E-commerce development", slug="ecommerce", description="متجر متكامل بتجربة شراء واضحة وإدارة سهلة للمنتجات والطلبات.", descriptionEn="A complete store with a clear buying journey and easy product management.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=2, status="active" },
+                new { name="الأنظمة ولوحات التحكم", nameEn="Business systems & dashboards", slug="systems", description="أنظمة مخصصة وسير عمل ولوحات متابعة حسب احتياج مشروعك.", descriptionEn="Custom systems, workflows, and dashboards built around your operations.", startingPrice=1500, priceLabel="يبدأ من 1,500 ر.س", priceLabelEn="From SAR 1,500", position=3, status="active" },
+                new { name="تطبيقات الجوال", nameEn="Mobile applications", slug="mobile", description="تطبيقات Android وiOS وتجارب مترابطة مع خدماتك الرقمية.", descriptionEn="Android and iOS apps connected to your digital services.", startingPrice=2000, priceLabel="يبدأ من 2,000 ر.س", priceLabelEn="From SAR 2,000", position=4, status="active" },
+                new { name="الأتمتة والذكاء الاصطناعي", nameEn="AI & business automation", slug="automation", description="أتمتة إجراءات العمل وربط الأدوات وبناء مساعدين ذكيين.", descriptionEn="Automate workflows, connect tools, and build practical AI assistants.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=5, status="active" },
+                new { name="مساعد واتساب الذكي", nameEn="WhatsApp AI assistant", slug="whatsapp", description="مساعد محادثة للردود الأولية واستقبال الطلبات وتنظيم الاستفسارات.", descriptionEn="A conversational assistant for first-line replies, requests, and inquiries.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=6, status="active" }
+            };
+            foreach (var item in services) db.Records.Add(new ResourceRecord { Resource = "services", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "hosting/plans" && !x.Archived))
+        {
+            var plans = new[]
+            {
+                new { name="البداية", nameEn="Starter", slug="starter", monthlyPrice=29, annualPrice=290, features="موقع واحد\nشهادة SSL\nنسخ احتياطي أساسي", featuresEn="1 website\nSSL certificate\nBasic backups", featured=false, position=1, status="active" },
+                new { name="الأعمال", nameEn="Business", slug="business", monthlyPrice=59, annualPrice=590, features="حتى 5 مواقع\nشهادة SSL\nنسخ احتياطي يومي\nدعم أسرع", featuresEn="Up to 5 websites\nSSL certificate\nDaily backups\nPriority support", featured=true, position=2, status="active" },
+                new { name="الاحترافية", nameEn="Professional", slug="pro", monthlyPrice=119, annualPrice=1190, features="حتى 15 موقعاً\nموارد أعلى\nنسخ احتياطي يومي\nدعم مميز", featuresEn="Up to 15 websites\nMore resources\nDaily backups\nPriority support", featured=false, position=3, status="active" }
+            };
+            foreach (var item in plans) db.Records.Add(new ResourceRecord { Resource = "hosting/plans", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "content/navigation" && !x.Archived))
+        {
+            var links = new[]
+            {
+                new { label="القوالب", labelEn="Templates", href="/templates", group="header", position=1, status="active" },
+                new { label="الخدمات", labelEn="Services", href="/services", group="header", position=2, status="active" },
+                new { label="الاستضافة", labelEn="Hosting", href="/hosting", group="header", position=3, status="active" },
+                new { label="من نحن", labelEn="About", href="/about", group="footer", position=1, status="active" },
+                new { label="اتصل بنا", labelEn="Contact", href="/contact", group="footer", position=2, status="active" },
+                new { label="الأسئلة الشائعة", labelEn="FAQ", href="/faq", group="footer", position=3, status="active" },
+                new { label="المدونة", labelEn="Blog", href="/blog", group="footer", position=4, status="active" },
+                new { label="الخصوصية", labelEn="Privacy", href="/privacy", group="footer", position=5, status="active" },
+                new { label="الشروط", labelEn="Terms", href="/terms", group="footer", position=6, status="active" },
+                new { label="التراخيص", labelEn="Licences", href="/licenses", group="footer", position=7, status="active" },
+                new { label="الاسترداد", labelEn="Refunds", href="/refunds", group="footer", position=8, status="active" }
+            };
+            foreach (var item in links) db.Records.Add(new ResourceRecord { Resource = "content/navigation", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "settings/store" && !x.Archived))
+            db.Records.Add(new ResourceRecord { Resource = "settings/store", Payload = JsonSerializer.Serialize(new { storeName="WEBORA", tagline="حلول رقمية تصنع حضورك القادم", supportEmail="", whatsapp="+966503104101", currency="SAR", locale="ar" }) });
+
+        db.Records.Add(new ResourceRecord { Resource = "content/storefront-baseline", Payload = JsonSerializer.Serialize(new { initialized = true, initializedAt = DateTimeOffset.UtcNow }) });
+        await db.SaveChangesAsync();
+    }
+}
+
 // Customer identity endpoints. Customer accounts are always assigned the customer role;
 // the reserved administrator identity can never be registered or used through these routes.
 app.MapPost("/api/v1/auth/register", async (CustomerRegisterRequest input, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn, AppDbContext db) =>
