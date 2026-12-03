@@ -1121,13 +1121,13 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
     if (resource is "services" or "hosting/plans")
     {
         var raw = payload.GetRawText();
-        var slug = ReadString(raw, "slug")?.Trim().ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(slug) || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+        var managedSlug = ReadString(raw, "slug")?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(managedSlug) || !System.Text.RegularExpressions.Regex.IsMatch(managedSlug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
             return "المعرّف مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
-        var existing = await db.Records.AsNoTracking()
+        var managedRecords = await db.Records.AsNoTracking()
             .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
             .ToListAsync();
-        if (existing.Any(x => string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)))
+        if (managedRecords.Any(x => string.Equals(ReadString(x.Payload, "slug"), managedSlug, StringComparison.OrdinalIgnoreCase)))
             return "المعرّف مستخدم مسبقاً.";
         if (string.IsNullOrWhiteSpace(ReadString(raw, "name")) || string.IsNullOrWhiteSpace(ReadString(raw, "nameEn")))
             return "الاسم بالعربية والإنجليزية مطلوب.";
