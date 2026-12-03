@@ -67,7 +67,7 @@ const resources:Partial<Record<Section,Resource>> = {
  contactMessages:{title:'رسائل التواصل',path:'/api/v1/admin/contact-messages',editable:true,fields:[{key:'name',label:'الاسم'},{key:'email',label:'البريد الإلكتروني'},{key:'subject',label:'الموضوع'},{key:'message',label:'الرسالة',type:'textarea'},{key:'submittedAt',label:'وقت الإرسال'},{key:'status',label:'الحالة',type:'select',options:[{value:'new',label:'جديد'},{value:'read',label:'تمت القراءة'},{value:'replied',label:'تم الرد'},{value:'closed',label:'مغلق'}]},{key:'adminNotes',label:'ملاحظات داخلية',type:'textarea'}]},
  customers:{title:'العملاء',path:'/api/v1/admin/customers'},
  subscriptions:{title:'الاشتراكات',path:'/api/v1/admin/subscriptions'},invoices:{title:'الفواتير',path:'/api/v1/admin/invoices'},
- support:{title:'تذاكر الدعم',path:'/api/v1/admin/support-tickets'},
+ support:{title:'تذاكر الدعم',path:'/api/v1/admin/support-tickets',editable:true,fields:[{key:'subject',label:'عنوان التذكرة'},{key:'customerName',label:'اسم العميل'},{key:'customerEmail',label:'بريد العميل'},{key:'category',label:'التصنيف'},{key:'messages',label:'المحادثة الحالية (JSON)',type:'textarea'},{key:'reply',label:'إرسال رد للعميل',type:'textarea'},{key:'priority',label:'الأولوية',type:'select',options:[{value:'low',label:'منخفضة'},{value:'normal',label:'عادية'},{value:'high',label:'مرتفعة'},{value:'urgent',label:'عاجلة'}]},{key:'status',label:'الحالة',type:'select',options:[{value:'open',label:'مفتوحة'},{value:'in_progress',label:'قيد المعالجة'},{value:'waiting_customer',label:'بانتظار العميل'},{value:'resolved',label:'تم الحل'},{value:'closed',label:'مغلقة'}]},{key:'adminNotes',label:'ملاحظات داخلية',type:'textarea'}]},
  pages:{title:'صفحات الموقع',path:'/api/v1/admin/content/pages',editable:true,fields:[{key:'title',label:'العنوان بالعربية',required:true},{key:'titleEn',label:'العنوان بالإنجليزية',required:true},{key:'slug',label:'معرّف الصفحة',required:true},{key:'description',label:'الوصف بالعربية',type:'textarea'},{key:'descriptionEn',label:'الوصف بالإنجليزية',type:'textarea'},{key:'content',label:'محتوى الصفحة بصيغة JSON',type:'textarea'},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة',type:'select',options:[{value:'published',label:'منشور'},{value:'draft',label:'مسودة'}]}]},
  articles:{title:'المقالات',path:'/api/v1/admin/content/articles',editable:true,fields:[{key:'title',label:'عنوان المقال بالعربية',required:true},{key:'titleEn',label:'عنوان المقال بالإنجليزية',required:true},{key:'slug',label:'معرّف المقال',required:true},{key:'excerpt',label:'المقتطف بالعربية',type:'textarea'},{key:'excerptEn',label:'المقتطف بالإنجليزية',type:'textarea'},{key:'category',label:'التصنيف بالعربية'},{key:'categoryEn',label:'التصنيف بالإنجليزية'},{key:'content',label:'المحتوى بالعربية',type:'textarea'},{key:'contentEn',label:'المحتوى بالإنجليزية',type:'textarea'},{key:'target',label:'وجهة زر المقال'},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة',type:'select',options:[{value:'published',label:'منشور'},{value:'draft',label:'مسودة'}]}]},
 }
@@ -136,7 +136,7 @@ export function AdminApp(){
   }
   setValues(initial)
  }
- function editRecord(row:Row){setEditing(row);setCreating(false);const defaults:Record<string,unknown>={placement:'hero',desktopAspectRatio:'16:9',mobileAspectRatio:'3:4',containerWidth:'contained',borderRadius:24,contentAlignment:'start',imageFit:'cover',imagePosition:'center',showArrows:true,showDots:true,autoPlay:true,autoPlaySeconds:7,marginTop:24,marginBottom:32};setValues(Object.fromEntries((resource?.fields??[]).map(f=>{const value=row[f.key]===undefined?(section==='banners'?(defaults[f.key]??''):''):row[f.key];return [f.key,f.type==='datetime-local'?toLocalDateTime(value):Array.isArray(value)?value.join('\n'):String(value??'')]})))}
+ function editRecord(row:Row){setEditing(row);setCreating(false);const defaults:Record<string,unknown>={placement:'hero',desktopAspectRatio:'16:9',mobileAspectRatio:'3:4',containerWidth:'contained',borderRadius:24,contentAlignment:'start',imageFit:'cover',imagePosition:'center',showArrows:true,showDots:true,autoPlay:true,autoPlaySeconds:7,marginTop:24,marginBottom:32};setValues(Object.fromEntries((resource?.fields??[]).map(f=>{const value=row[f.key]===undefined?(section==='banners'?(defaults[f.key]??''):''):row[f.key];return [f.key,f.key==='messages'?JSON.stringify(value??[],null,2):f.type==='datetime-local'?toLocalDateTime(value):Array.isArray(value)?value.join('\n'):String(value??'')]})))}
  async function save(e:FormEvent){
   e.preventDefault();if(!resource)return
   if(section==='banners'&&values.startsAt&&values.endsAt&&new Date(values.endsAt).getTime()<=new Date(values.startsAt).getTime()){
@@ -144,6 +144,7 @@ export function AdminApp(){
   }
   const body:Record<string,unknown>={}
   for(const f of resource.fields??[]){
+   if(section==='support'&&(f.key==='messages'||f.key==='reply'))continue
    const v=values[f.key]??''
    body[f.key]=f.type==='number'?(v===''?null:Number(v))
     :f.type==='datetime-local'?(v?new Date(v).toISOString():null)
@@ -152,6 +153,10 @@ export function AdminApp(){
   }
   setLoading(true);setError('')
   try{
+   if(editing?.id!==undefined && section==='support' && String(values.reply??'').trim()){
+    await api.post('/api/v1/admin/support-tickets/'+encodeURIComponent(String(editing.id))+'/messages',{message:String(values.reply).trim()})
+    if(body.status!=='closed'&&body.status!=='resolved')body.status='waiting_customer'
+   }
    if(editing?.id!==undefined)await api.patch(resource.path+'/'+encodeURIComponent(String(editing.id)),body)
    else await api.post(resource.path,body)
    setCreating(false);setEditing(null);setNotice('تم حفظ التغييرات');await load()
