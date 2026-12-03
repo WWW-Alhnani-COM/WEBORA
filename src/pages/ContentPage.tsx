@@ -99,8 +99,14 @@ export function ContentPage() {
     if (page !== 'about' && page !== 'faq' && page !== 'blog') return
     setCmsLoading(true)
     const request = page === 'blog'
-      ? api.get<{ data: CmsArticle[] }>('/api/v1/content/articles').then(response => {
-          if (!cancelled) setCmsArticles(response.data.data ?? [])
+      ? Promise.all([
+          api.get<{ data: CmsPage }>('/api/v1/content/pages/blog'),
+          api.get<{ data: CmsArticle[] }>('/api/v1/content/articles'),
+        ]).then(([pageResponse, articleResponse]) => {
+          if (!cancelled) {
+            setCmsPage(pageResponse.data.data ?? null)
+            setCmsArticles(articleResponse.data.data ?? [])
+          }
         })
       : api.get<{ data: CmsPage }>(`/api/v1/content/pages/${page}`).then(response => {
           if (!cancelled) setCmsPage(response.data.data ?? null)
