@@ -1752,7 +1752,7 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             return "اسم الرابط بالعربية والإنجليزية مطلوب.";
         if (string.IsNullOrWhiteSpace(navigationTarget) || !allowedNavigationTargets.Contains(navigationTarget))
             return "وجهة رابط التنقل غير مسموح بها.";
-        if (navigationPlacement is not ("main" or "footer"))
+        if (navigationPlacement is not ("main" or "footer" or "mobile"))
             return "مكان الرابط يجب أن يكون القائمة الرئيسية أو التذييل.";
         var navigationPosition = ReadInteger(payload.GetRawText(), "position");
         if (!navigationPosition.HasValue || navigationPosition.Value < 1)

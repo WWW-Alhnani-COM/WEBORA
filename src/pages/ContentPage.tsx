@@ -3,7 +3,7 @@ import { useStorefront } from '../state/StorefrontContext'
 import { api, apiPaths } from '../lib/api'
 
 type CmsPage = { title: string; titleEn: string; description?: string; descriptionEn?: string; content?: string }
-type CmsArticle = { id: string; title: string; titleEn: string; excerpt?: string; excerptEn?: string; category?: string; categoryEn?: string; target?: string }
+type CmsArticle = { id: string; title: string; titleEn: string; excerpt?: string; excerptEn?: string; category?: string; categoryEn?: string; target?: string; ctaLabel?: string; ctaLabelEn?: string }
 
 const pageTitles: Record<string, [string, string]> = {
   about: ['من نحن', 'About WEBORA'],
@@ -100,7 +100,7 @@ export function ContentPage() {
       {page === 'faq' && <div className="static-content-panel faq-list">{cmsLoading ? <div className="ad-empty">جارٍ تحميل الأسئلة…</div> : (parsedContent.faqs ?? []).map((faq: any, index: number) => <details className="static-faq-item" key={faq.question} open={index === 0}><summary>{ar ? faq.question : faq.questionEn}</summary><p>{ar ? faq.answer : faq.answerEn}</p></details>)}{!cmsLoading && !parsedContent.faqs?.length && <div className="empty-state">لا توجد أسئلة منشورة حالياً.</div>}</div>}
 
       {page === 'blog' && <div className="blog-grid">
-        {cmsLoading ? <div className="ad-empty">جارٍ تحميل المقالات…</div> : cmsArticles.map(article => <article className="blog-card" key={article.id}><span className="product-category">{ar ? article.category : article.categoryEn}</span><h2>{ar ? article.title : article.titleEn}</h2><p>{ar ? article.excerpt : article.excerptEn}</p><button className="text-link" onClick={() => navigate((article.target || 'services') as Parameters<typeof navigate>[0])}>{t('اكتشف المزيد','Explore more')} ↗</button></article>)}
+        {cmsLoading ? <div className="ad-empty">جارٍ تحميل المقالات…</div> : cmsArticles.map(article => <article className="blog-card" key={article.id}><span className="product-category">{ar ? article.category : article.categoryEn}</span><h2>{ar ? article.title : article.titleEn}</h2><p>{ar ? article.excerpt : article.excerptEn}</p><button className="text-link" onClick={() => navigate((article.target || 'services') as Parameters<typeof navigate>[0])}>{(ar ? article.ctaLabel : article.ctaLabelEn) ?? ''} ↗</button></article>)}
         {!cmsLoading && cmsArticles.length === 0 && <div className="empty-state">لا توجد مقالات منشورة حالياً.</div>}
       </div>}
 

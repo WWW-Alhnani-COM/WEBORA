@@ -172,6 +172,7 @@ function App() {
       <div className={mobileMenuOpen ? 'mobile-menu-backdrop is-visible' : 'mobile-menu-backdrop'} onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
       <nav id="mobile-navigation" className={mobileMenuOpen ? 'mobile-navigation is-open' : 'mobile-navigation'} aria-label={t('التنقل الرئيسي','Primary navigation')} aria-hidden={!mobileMenuOpen}>
         <div className="mobile-navigation-head"><span>{t('القائمة الرئيسية','MAIN MENU')}</span><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label={t('إغلاق القائمة','Close menu')}>×</button></div>
+        {navigationLinks.filter(link => link.placement === 'mobile').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}<span>↗</span></button>)}
         {navigationLinks.filter(link => link.placement === 'main').map(link => <button key={link.id} onClick={() => navigate(link.target as Page)}>{ar ? link.label : link.labelEn}<span>↗</span></button>)}
         <div className="mobile-navigation-divider" />
         <button onClick={() => navigate('account')}>{t('حسابي','My account')}<span>♙</span></button>
