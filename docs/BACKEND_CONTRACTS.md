@@ -221,3 +221,6 @@ The `contact` CMS page record supplies the bilingual contact-page description, c
 ## Authentication key persistence
 
 ASP.NET Core Data Protection keys are persisted in PostgreSQL through `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, using the `DataProtectionKeys` table and application name `WEBORA`. This keeps cookie-protection keys stable across Render deployments and instances. Cookies issued before the persisted key ring is initialized may require users to sign in again once.
+
+
+The Data Protection key ring is encrypted with a private PFX certificate held only in Render environment variables. The application requires both certificate environment variables at startup and uses the same certificate across instances and deployments.

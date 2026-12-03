@@ -1,3 +1,12 @@
+# Unreleased — Encrypt persisted authentication keys
+
+- Added a private PFX certificate to the Render service environment and configured ASP.NET Data Protection to encrypt keys before persisting them in PostgreSQL.
+- The certificate is loaded from `DATA_PROTECTION_CERTIFICATE_BASE64` and `DATA_PROTECTION_CERTIFICATE_PASSWORD`; neither secret nor certificate material is stored in the repository.
+- Application startup now fails explicitly if the required certificate configuration is missing, rather than silently persisting unencrypted key material.
+
+### Validation
+
+- Render deployment and confirmation that the XML encryptor warning is gone are pending.
 # Unreleased — Persistent authentication Data Protection keys
 
 - Added the EF Core Data Protection key provider and a PostgreSQL `DataProtectionKeys` table.
