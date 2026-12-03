@@ -1,5 +1,4 @@
 import { createContext, useContext, type ReactNode, type Dispatch, type SetStateAction } from 'react'
-import { hostingPlans, services } from '../data/catalog'
 import type { CartLine, Template } from '../types/storefront'
 import type { PageRoute } from '../config/routes'
 
