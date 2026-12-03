@@ -1163,6 +1163,7 @@ customerApi.MapGet("/orders/{id:guid}/downloads", async (Guid id, ClaimsPrincipa
     var data = records.Where(x => purchasedSlugs.Contains(ReadString(x.Payload, "slug") ?? "")).Select(x =>
     {
         var request = new GetPreSignedUrlRequest { BucketName = "webora-private-assets", Key = ReadString(x.Payload, "objectPath")!, Expires = expiresAt.UtcDateTime, Verb = HttpVerb.GET };
+        request.ResponseHeaderOverrides.ContentDisposition = $"attachment; filename*=UTF-8''{Uri.EscapeDataString(ReadString(x.Payload, "filename") ?? "download")}";
         return new { id = x.Id, filename = ReadString(x.Payload, "filename"), size = ReadInteger(x.Payload, "size"), url = s3.GetPreSignedURL(request), expiresAt };
     }).ToArray();
     return Results.Ok(new { data });
@@ -1253,7 +1254,7 @@ admin.MapPost("/products/{productId:guid}/files", async (Guid productId, HttpReq
     try
     {
         await using var uploadStream = new MemoryStream(bytes, writable: false);
-        await s3.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = objectPath, InputStream = uploadStream, ContentType = contentType, ContentDisposition = $"attachment; filename*=UTF-8''{Uri.EscapeDataString(filename)}" }, request.HttpContext.RequestAborted);
+        await s3.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = objectPath, InputStream = uploadStream, ContentType = contentType }, request.HttpContext.RequestAborted);
         var metadata = new ResourceRecord { Resource = "template-files", Payload = JsonSerializer.Serialize(new { productId = productId.ToString(), slug, productName = ReadString(product.Payload, "name"), objectPath, filename, contentType, size = bytes.LongLength, sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploadedAt = DateTimeOffset.UtcNow }) };
         db.Records.Add(metadata);
         db.AuditLogs.Add(Audit(actor, "upload", "template-files", metadata.Id.ToString()));
