@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
-import { hostingPlans, services, type CartLine, type Template } from './data/catalog'
+import type { CartLine, Template } from './data/catalog'
 import { StorefrontProvider } from './state/StorefrontContext'
 import { api, getApiBaseUrl } from './lib/api'
 import { HomePage } from './pages/HomePage'
@@ -17,11 +17,15 @@ import { CustomerNotificationsBell } from './components/account/CustomerNotifica
 
 type Language = 'ar' | 'en'
 type Page = PageRoute
+type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
+type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
   const [page, setPage] = useState<Page>(() => resolvePage(window.location.pathname))
   const [category, setCategory] = useState('الكل')
   const [templates, setTemplates] = useState<Template[]>([])
+  const [services, setServices] = useState<Service[]>([])
+  const [hostingPlans, setHostingPlans] = useState<HostingPlan[]>([])
   const [categories, setCategories] = useState<string[]>(['الكل'])
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
@@ -42,18 +46,26 @@ function App() {
     if (!getApiBaseUrl()) {
       setTemplates([])
       setCategories(['الكل'])
+      setServices([])
+      setHostingPlans([])
       return
     }
     let cancelled = false
     type CatalogCategory = { id: string; name: string; nameEn?: string }
     type CatalogProduct = { id: string; slug: string; name: string; description?: string; descriptionEn?: string; price: number; categoryId: string; categoryName?: string; categoryNameEn?: string; featured?: boolean; imageUrl?: string; stack?: string }
+    type ApiService = { id: string; slug: string; name: string; nameEn?: string; description?: string; descriptionEn?: string; priceLabel?: string; priceLabelEn?: string }
+    type ApiHostingPlan = { id: string; slug: string; name: string; nameEn?: string; monthlyPrice: number; annualPrice: number; period?: string; enPeriod?: string; features?: string[]; enFeatures?: string[]; featured?: boolean }
     void Promise.all([
       api.get<{ data: CatalogCategory[] }>('/api/v1/catalog/categories'),
       api.get<{ data: CatalogProduct[]; meta?: { total?: number } }>('/api/v1/catalog/products?page=1&pageSize=100'),
-    ]).then(([categoryResponse, productResponse]) => {
+      api.get<{ data: ApiService[] }>('/api/v1/services'),
+      api.get<{ data: ApiHostingPlan[] }>('/api/v1/hosting/plans'),
+    ]).then(([categoryResponse, productResponse, serviceResponse, hostingResponse]) => {
       if (cancelled) return
       const categoryRows = categoryResponse.data.data ?? []
       const productRows = productResponse.data.data ?? []
+      setServices((serviceResponse.data.data ?? []).map(item => ({ id: item.slug, title: item.name, en: item.nameEn ?? item.name, desc: item.description ?? '', enDesc: item.descriptionEn ?? item.description ?? '', price: item.priceLabel ?? '', priceEn: item.priceLabelEn ?? item.priceLabel ?? '' })))
+      setHostingPlans((hostingResponse.data.data ?? []).map(item => ({ id: item.slug, name: item.name, en: item.nameEn ?? item.name, price: Number(item.monthlyPrice), annualPrice: Number(item.annualPrice), period: item.period ?? 'شهرياً', enPeriod: item.enPeriod ?? 'monthly', features: item.features ?? [], enFeatures: item.enFeatures ?? [], featured: Boolean(item.featured) })))
       const categoryNames = new Map(categoryRows.map(item => [item.id, item.name]))
       setCategories(['الكل', ...categoryRows.map(item => item.name)])
       setTemplates(productRows.map(item => {
@@ -75,6 +87,8 @@ function App() {
       if (!cancelled) {
         setTemplates([])
         setCategories(['الكل'])
+        setServices([])
+        setHostingPlans([])
       }
     })
     return () => { cancelled = true }

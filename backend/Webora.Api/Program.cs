@@ -186,6 +186,33 @@ app.MapGet("/api/v1/content/banners", async (AppDbContext db) =>
 });
 
 
+app.MapGet("/api/v1/services", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "services" && !x.Archived)
+        .ToListAsync();
+    var visible = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenBy(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = visible, meta = new { total = visible.Length } });
+});
+
+app.MapGet("/api/v1/hosting/plans", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "hosting/plans" && !x.Archived)
+        .ToListAsync();
+    var visible = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .ThenBy(x => x.CreatedAt)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = visible, meta = new { total = visible.Length } });
+});
+
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
@@ -1088,6 +1115,39 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource is "services" or "hosting/plans")
+    {
+        var raw = payload.GetRawText();
+        var slug = ReadString(raw, "slug")?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(slug) || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+            return "المعرّف مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
+        var existing = await db.Records.AsNoTracking()
+            .Where(x => x.Resource == resource && !x.Archived && (!currentId.HasValue || x.Id != currentId.Value))
+            .ToListAsync();
+        if (existing.Any(x => string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)))
+            return "المعرّف مستخدم مسبقاً.";
+        if (string.IsNullOrWhiteSpace(ReadString(raw, "name")) || string.IsNullOrWhiteSpace(ReadString(raw, "nameEn")))
+            return "الاسم بالعربية والإنجليزية مطلوب.";
+        var status = ReadString(raw, "status");
+        if (status is not ("active" or "draft" or "published"))
+            return "حالة السجل يجب أن تكون منشوراً أو مسودة.";
+        if (resource == "services"
+            && (!payload.TryGetProperty("startingPrice", out var startingPrice) || startingPrice.ValueKind != JsonValueKind.Number
+                || !startingPrice.TryGetDecimal(out var servicePrice) || servicePrice < 0))
+            return "السعر الابتدائي للخدمة مطلوب ويجب ألا يكون سالباً.";
+        if (resource == "hosting/plans")
+        {
+            foreach (var key in new[] { "monthlyPrice", "annualPrice" })
+                if (!payload.TryGetProperty(key, out var price) || price.ValueKind != JsonValueKind.Number
+                    || !price.TryGetDecimal(out var amount) || amount < 0)
+                    return "السعر الشهري والسنوي مطلوبان ويجب ألا يكونا سالبين.";
+            foreach (var key in new[] { "features", "enFeatures" })
+                if (!payload.TryGetProperty(key, out var features) || features.ValueKind != JsonValueKind.Array)
+                    return "مميزات الباقة يجب أن تكون قائمة.";
+        }
         return null;
     }
 
