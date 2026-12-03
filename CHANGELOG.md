@@ -1,3 +1,12 @@
+# Unreleased — Contact page CMS
+
+- Migrated the existing contact-page description, channel copy, service/hosting links, form heading, and success message into the shared CMS.
+- Updated the Contact page to load its business copy from `content/pages/contact`.
+- Reused the configured WhatsApp setting for the contact channel.
+
+### Validation and deployment
+
+- Render migration, build, and contact page verification are pending.
 # Unreleased — Mobile navigation and original blog actions
 
 - Added the original Home navigation link to the mobile menu as a database-managed mobile placement, without adding it to the desktop menu.

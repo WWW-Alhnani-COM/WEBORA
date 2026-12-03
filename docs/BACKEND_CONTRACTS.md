@@ -213,3 +213,6 @@ The public `GET /api/v1/content/pages/{slug}` endpoint also serves the `home`, `
 - `GET /api/v1/customer/invoices` returns invoice records whose `customerId` matches the authenticated customer.
 - Administrators manage these records through `/api/v1/admin/subscriptions` and `/api/v1/admin/invoices`.
 - Payment-provider webhooks are expected to activate paid subscriptions and issue final invoices in the payment integration phase; these endpoints do not themselves collect or confirm payment.
+
+
+The `contact` CMS page record supplies the bilingual contact-page description, channel information, service/hosting links, form heading, and success message through `GET /api/v1/content/pages/contact`.
