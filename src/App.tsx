@@ -172,7 +172,7 @@ function App() {
 
   const footer = <footer className="site-footer commerce-footer">
     <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
-    <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
+    <p>{storeSettings.tagline || t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
       {navigation.filter(item => item.group === 'footer').map(item => <button key={item.id} onClick={() => navigate(resolvePage(item.href))}>{ar ? item.label : item.labelEn || item.label}</button>)}
     </nav>
