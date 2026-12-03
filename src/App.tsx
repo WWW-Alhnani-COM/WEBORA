@@ -17,7 +17,7 @@ import { CustomerNotificationsBell } from './components/account/CustomerNotifica
 
 type Language = 'ar' | 'en'
 type Page = PageRoute
-type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string }
+type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
 function App() {
   const [language, setLanguage] = useState<Language>('ar')
@@ -64,7 +64,7 @@ function App() {
       if (cancelled) return
       const categoryRows = categoryResponse.data.data ?? []
       const productRows = productResponse.data.data ?? []
-      setServices((serviceResponse.data.data ?? []).map(item => ({ id: item.slug, title: item.name, en: item.nameEn ?? item.name, desc: item.description ?? '', enDesc: item.descriptionEn ?? item.description ?? '', price: item.priceLabel ?? (item.priceLabelEn ?? '') })))
+      setServices((serviceResponse.data.data ?? []).map(item => ({ id: item.slug, title: item.name, en: item.nameEn ?? item.name, desc: item.description ?? '', enDesc: item.descriptionEn ?? item.description ?? '', price: item.priceLabel ?? '', priceEn: item.priceLabelEn ?? item.priceLabel ?? '' })))
       setHostingPlans((hostingResponse.data.data ?? []).map(item => ({ id: item.slug, name: item.name, en: item.nameEn ?? item.name, price: Number(item.monthlyPrice), annualPrice: Number(item.annualPrice), period: item.period ?? 'شهرياً', enPeriod: item.enPeriod ?? 'monthly', features: item.features ?? [], enFeatures: item.enFeatures ?? [], featured: Boolean(item.featured) })))
       const categoryNames = new Map(categoryRows.map(item => [item.id, item.name]))
       setCategories(['الكل', ...categoryRows.map(item => item.name)])
