@@ -1,3 +1,8 @@
+# Unreleased — Full-bleed template card images
+
+- Changed uploaded template images to `object-fit: cover` so they fill the fixed card preview without empty bands.
+- Kept the existing card preview dimensions and centered image positioning; edge cropping may occur to preserve the frame ratio.
+
 # Unreleased — Consistent template card image frame
 
 - Restored a fixed preview height for image-backed template cards so all cards retain consistent dimensions.
