@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pathForPage, resolvePage, resolveTemplateId, type PageRoute } from './config/routes'
 import { readStoredValue, writeStoredValue } from './lib/storage'
-import { hostingPlans, services, type CartLine, type Template } from './data/catalog'
-import { StorefrontProvider } from './state/StorefrontContext'
+import type { CartLine, Template } from './data/catalog'
+import { StorefrontProvider, type HostingPlan, type NavigationItem, type Service, type StoreSettings } from './state/StorefrontContext'
 import { api, getApiBaseUrl } from './lib/api'
 import { HomePage } from './pages/HomePage'
 import { TemplatesPage } from './pages/TemplatesPage'
@@ -23,6 +23,10 @@ function App() {
   const [category, setCategory] = useState('الكل')
   const [templates, setTemplates] = useState<Template[]>([])
   const [categories, setCategories] = useState<string[]>(['الكل'])
+  const [services, setServices] = useState<Service[]>([])
+  const [hostingPlans, setHostingPlans] = useState<HostingPlan[]>([])
+  const [navigation, setNavigation] = useState<NavigationItem[]>([])
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>({storeName:'WEBORA',tagline:'حلول رقمية تصنع حضورك القادم',supportEmail:'',whatsapp:'+966503104101',currency:'SAR',locale:'ar'})
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [cart, setCart] = useState<CartLine[]>(() => readStoredValue<CartLine[]>('webora.cart', []))
   const [notice, setNotice] = useState('')
@@ -80,6 +84,25 @@ function App() {
     return () => { cancelled = true }
   }, [])
   useEffect(() => {
+    if (!getApiBaseUrl()) { setServices([]); setHostingPlans([]); setNavigation([]); return }
+    let cancelled = false
+    void Promise.allSettled([
+      api.get<{data:Service[]}>('/api/v1/services'),
+      api.get<{data:HostingPlan[]}>('/api/v1/hosting/plans'),
+      api.get<{data:NavigationItem[]}>('/api/v1/content/navigation'),
+      api.get<{data:StoreSettings}>('/api/v1/content/store-settings'),
+    ]).then(results => {
+      if (cancelled) return
+      const [serviceResult, hostingResult, navigationResult, settingsResult] = results
+      if (serviceResult.status === 'fulfilled') setServices(Array.isArray(serviceResult.value.data.data) ? serviceResult.value.data.data : [])
+      if (hostingResult.status === 'fulfilled') setHostingPlans(Array.isArray(hostingResult.value.data.data) ? hostingResult.value.data.data : [])
+      if (navigationResult.status === 'fulfilled') setNavigation(Array.isArray(navigationResult.value.data.data) ? navigationResult.value.data.data : [])
+      if (settingsResult.status === 'fulfilled' && settingsResult.value.data.data) setStoreSettings(current => ({...current,...settingsResult.value.data.data}))
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
     const id = resolveTemplateId(window.location.pathname)
     if (id) setSelectedTemplate(templates.find(item => item.id === id) ?? null)
   }, [templates])
@@ -118,14 +141,11 @@ function App() {
   const changeQty = (id: string, delta: number) => setCart(current => current.map(item => item.id === id ? { ...item, qty: item.qty + delta } : item).filter(item => item.qty > 0))
   const header = (
     <>
-      <div className="announcement"><span className="announcement-dot" />{t('حلول رقمية تصنع حضورك القادم', 'Digital solutions for what comes next')}</div>
+      <div className="announcement"><span className="announcement-dot" />{storeSettings.tagline || t('حلول رقمية تصنع حضورك القادم', 'Digital solutions for what comes next')}</div>
       <header className="site-header commerce-header">
-        <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
+        <button className="brand brand-button" onClick={() => navigate('home')} aria-label="WEBORA home"><span className="brand-mark">W</span><span>{storeSettings.storeName || 'WEBORA'}<span className="brand-period">.</span></span></button>
         <nav className="main-nav" aria-label="Main navigation">
-          {signedIn && <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}</button>}
-          <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}</button>
-          <button onClick={() => navigate('services')}>{t('الخدمات','Services')}</button>
-          <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}</button>
+          {navigation.filter(item => item.group === 'header').map(item => <button key={item.id} onClick={() => navigate(resolvePage(item.href))}>{ar ? item.label : item.labelEn || item.label}</button>)}
         </nav>
         <div className="header-actions">
           <button className="language-switch" onClick={() => setLanguage(ar ? 'en' : 'ar')}>{ar ? 'EN' : 'عربي'} ↗</button>
@@ -140,10 +160,7 @@ function App() {
       <div className={mobileMenuOpen ? 'mobile-menu-backdrop is-visible' : 'mobile-menu-backdrop'} onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
       <nav id="mobile-navigation" className={mobileMenuOpen ? 'mobile-navigation is-open' : 'mobile-navigation'} aria-label={t('التنقل الرئيسي','Primary navigation')} aria-hidden={!mobileMenuOpen}>
         <div className="mobile-navigation-head"><span>{t('القائمة الرئيسية','MAIN MENU')}</span><button type="button" onClick={() => setMobileMenuOpen(false)} aria-label={t('إغلاق القائمة','Close menu')}>×</button></div>
-        <button onClick={() => navigate('home')}>{t('الرئيسية','Home')}<span>↗</span></button>
-        <button onClick={() => navigate('templates')}>{t('القوالب','Templates')}<span>↗</span></button>
-        <button onClick={() => navigate('services')}>{t('الخدمات','Services')}<span>↗</span></button>
-        <button onClick={() => navigate('hosting')}>{t('الاستضافة','Hosting')}<span>↗</span></button>
+        {navigation.filter(item => item.group === 'header').map(item => <button key={item.id} onClick={() => navigate(resolvePage(item.href))}>{ar ? item.label : item.labelEn || item.label}<span>↗</span></button>)}
         <div className="mobile-navigation-divider" />
         <button onClick={() => navigate('account')}>{t('حسابي','My account')}<span>♙</span></button>
         <button onClick={() => navigate('cart')}>{t('سلة التسوق','Shopping cart')}<span>{count}</span></button>
@@ -157,17 +174,15 @@ function App() {
     <button className="brand brand-button" onClick={() => navigate('home')}><span className="brand-mark">W</span><span>WEBORA<span className="brand-period">.</span></span></button>
     <p>{t('حلول رقمية تُصمم لتناسب طموحك.','Digital solutions designed around your ambition.')}</p>
     <nav className="footer-nav" aria-label={t('روابط المتجر','Store links')}>
-      {(['about','contact','faq','blog','privacy','terms','licenses','refunds'] as const).map(route => <button key={route} onClick={() => navigate(route)}>{({
-        about:t('من نحن','About'),contact:t('اتصل بنا','Contact'),faq:t('الأسئلة الشائعة','FAQ'),blog:t('المدونة','Blog'),privacy:t('الخصوصية','Privacy'),terms:t('الشروط','Terms'),licenses:t('التراخيص','Licenses'),refunds:t('الاسترداد','Refunds')
-      })[route]}</button>)}
+      {navigation.filter(item => item.group === 'footer').map(item => <button key={item.id} onClick={() => navigate(resolvePage(item.href))}>{ar ? item.label : item.labelEn || item.label}</button>)}
     </nav>
-    <a href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a>
-    <span>© {new Date().getFullYear()} WEBORA</span>
+    {storeSettings.whatsapp && <a href={'https://wa.me/' + storeSettings.whatsapp.replace(/[^0-9]/g, '')} target="_blank" rel="noreferrer">WhatsApp ↗</a>}
+    <span>© {new Date().getFullYear()} {storeSettings.storeName || 'WEBORA'}</span>
   </footer>
 
   if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminApp />
 
-  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
+  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, navigation, storeSettings, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
     {header}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
