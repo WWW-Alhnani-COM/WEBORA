@@ -58,7 +58,7 @@ const resources:Partial<Record<Section,Resource>> = {
   {key:'endsAt',label:'موعد انتهاء العرض',type:'datetime-local'},
   {key:'status',label:'حالة البنر',type:'select',required:true,options:[{value:'active',label:'منشور'},{value:'draft',label:'مسودة / متوقف'}]}
 ]},
- navigation:{title:'قوائم التنقل',path:'/api/v1/admin/content/navigation',editable:true,fields:[{key:'label',label:'اسم الرابط',required:true},{key:'href',label:'الرابط',required:true},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة'}]},
+ navigation:{title:'قوائم التنقل',path:'/api/v1/admin/content/navigation',editable:true,fields:[{key:'label',label:'اسم الرابط بالعربية',required:true},{key:'labelEn',label:'اسم الرابط بالإنجليزية',required:true},{key:'target',label:'وجهة الرابط',type:'select',required:true,options:['home','templates','services','hosting','about','contact','faq','blog','privacy','terms','licenses','refunds'].map(value=>({value,label:value}))},{key:'placement',label:'مكان الرابط',type:'select',required:true,options:[{value:'main',label:'القائمة الرئيسية'},{value:'footer',label:'تذييل الموقع'}]},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة',type:'select',options:[{value:'active',label:'منشور'},{value:'draft',label:'مسودة'}]}]},
  roles:{title:'الأدوار والصلاحيات',path:'/api/v1/admin/roles'},
  reports:{title:'التقارير',path:'/api/v1/admin/reports/summary'},notifications:{title:'الإشعارات',path:'/api/v1/admin/notifications'},
  audit:{title:'سجل العمليات',path:'/api/v1/admin/audit-logs'},
