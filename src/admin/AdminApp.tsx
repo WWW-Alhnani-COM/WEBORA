@@ -98,7 +98,7 @@ function ProductFiles({ productId }: { productId: string }) {
   const [message, setMessage] = useState('')
   const load = useCallback(async () => {
     try {
-      const response = await api.get<TemplateFile[]>('/api/v1/admin/products/' + encodeURIComponent(productId) + '/files')
+      const response = await api.get<{ data: TemplateFile[] }>('/api/v1/admin/products/' + encodeURIComponent(productId) + '/files')
       setFiles(response.data.data ?? [])
     } catch (error) { setMessage(error instanceof Error ? error.message : 'تعذر تحميل ملفات القالب') }
   }, [productId])
