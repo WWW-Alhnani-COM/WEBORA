@@ -872,6 +872,72 @@ app.MapPost("/api/v1/checkout", async (JsonElement input, ClaimsPrincipal princi
 
 // Customer order portal. Every query is scoped to the authenticated customer identity.
 var customerApi = app.MapGroup("/api/v1/customer").RequireAuthorization();
+
+customerApi.MapGet("/profile", async (ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var claims = await users.GetClaimsAsync(user);
+    var displayName = claims.FirstOrDefault(x => x.Type == CustomerAuthRules.DisplayNameClaim)?.Value ?? user.UserName ?? "";
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "customer-profiles" && !x.Archived)
+        .ToListAsync();
+    var profile = records.FirstOrDefault(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal));
+    return Results.Ok(new
+    {
+        data = new
+        {
+            name = profile is null ? displayName : ReadString(profile.Payload, "name") ?? displayName,
+            email = user.Email,
+            phone = profile is null ? "" : ReadString(profile.Payload, "phone") ?? "",
+            country = profile is null ? "SA" : ReadString(profile.Payload, "country") ?? "SA"
+        }
+    });
+});
+
+customerApi.MapPut("/profile", async (JsonElement input, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    if (input.ValueKind != JsonValueKind.Object)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "بيانات الملف الشخصي غير صالحة."));
+    var raw = input.GetRawText();
+    var name = ReadString(raw, "name");
+    var phone = ReadString(raw, "phone");
+    var country = ReadString(raw, "country");
+    if (string.IsNullOrWhiteSpace(name) || name.Length is < 2 or > 120
+        || string.IsNullOrWhiteSpace(phone) || phone.Length is < 6 or > 40
+        || string.IsNullOrWhiteSpace(country) || country.Length > 5)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "الاسم ورقم الجوال والدولة مطلوبة ويجب التحقق من صحتها."));
+
+    var records = await db.Records
+        .Where(x => x.Resource == "customer-profiles" && !x.Archived)
+        .ToListAsync();
+    var profile = records.FirstOrDefault(x => string.Equals(ReadString(x.Payload, "customerId"), user.Id, StringComparison.Ordinal));
+    if (profile is null)
+    {
+        profile = new ResourceRecord { Resource = "customer-profiles" };
+        db.Records.Add(profile);
+    }
+    profile.Payload = JsonSerializer.Serialize(new { customerId = user.Id, name, email = user.Email, phone, country });
+    profile.UpdatedAt = DateTimeOffset.UtcNow;
+
+    var claims = await users.GetClaimsAsync(user);
+    var displayNameClaim = claims.FirstOrDefault(x => x.Type == CustomerAuthRules.DisplayNameClaim);
+    var claimResult = displayNameClaim is null
+        ? await users.AddClaimAsync(user, new System.Security.Claims.Claim(CustomerAuthRules.DisplayNameClaim, name))
+        : await users.ReplaceClaimAsync(user, displayNameClaim, new System.Security.Claims.Claim(CustomerAuthRules.DisplayNameClaim, name));
+    if (!claimResult.Succeeded)
+        return Results.BadRequest(new ApiError("PROFILE_UPDATE_FAILED", "تعذر تحديث اسم الحساب."));
+    db.AuditLogs.Add(Audit(principal, "update", "customer-profiles", profile.Id.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Ok(new { data = new { name, email = user.Email, phone, country } });
+});
+
 customerApi.MapGet("/notifications", async (HttpRequest request, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
 {
     var user = await users.GetUserAsync(principal);
