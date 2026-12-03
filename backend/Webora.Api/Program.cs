@@ -736,6 +736,140 @@ app.MapPost("/api/v1/auth/logout", async (SignInManager<IdentityUser> signIn) =>
     return Results.NoContent();
 }).AllowAnonymous();
 
+app.MapPost("/api/v1/checkout", async (JsonElement input, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    if (input.ValueKind != JsonValueKind.Object
+        || !input.TryGetProperty("customer", out var customer) || customer.ValueKind != JsonValueKind.Object
+        || !input.TryGetProperty("items", out var requestedItems) || requestedItems.ValueKind != JsonValueKind.Array
+        || requestedItems.GetArrayLength() is < 1 or > 30)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "بيانات الطلب أو عناصر السلة غير صالحة."));
+
+    string? CustomerText(string key) => customer.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
+    var customerName = CustomerText("fullName");
+    var customerEmail = CustomerText("email");
+    var phone = CustomerText("phone");
+    var country = CustomerText("country");
+    var notes = CustomerText("notes");
+    if (string.IsNullOrWhiteSpace(customerName) || customerName.Length is < 2 or > 120
+        || string.IsNullOrWhiteSpace(customerEmail) || customerEmail.Length > 254
+        || !System.Net.Mail.MailAddress.TryCreate(customerEmail, out _)
+        || string.IsNullOrWhiteSpace(phone) || phone.Length is < 6 or > 40
+        || string.IsNullOrWhiteSpace(country) || country.Length > 5
+        || notes is { Length: > 2000 })
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "تحقق من بيانات العميل ورقم الجوال والدولة."));
+
+    var products = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "products" && !x.Archived)
+        .ToListAsync();
+    var plans = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "hosting/plans" && !x.Archived)
+        .ToListAsync();
+    var orderItems = new List<object>();
+    decimal subtotal = 0;
+
+    foreach (var requested in requestedItems.EnumerateArray())
+    {
+        if (requested.ValueKind != JsonValueKind.Object
+            || !requested.TryGetProperty("id", out var idValue) || idValue.ValueKind != JsonValueKind.String
+            || !requested.TryGetProperty("kind", out var kindValue) || kindValue.ValueKind != JsonValueKind.String
+            || !requested.TryGetProperty("qty", out var quantityValue) || !quantityValue.TryGetInt32(out var quantity)
+            || quantity is < 1 or > 20)
+            return Results.BadRequest(new ApiError("INVALID_CART_ITEM", "أحد عناصر السلة غير صالح."));
+
+        var itemId = idValue.GetString() ?? "";
+        var kind = kindValue.GetString() ?? "";
+        string? itemName = null;
+        decimal unitPrice = 0;
+        string itemSlug;
+
+        if (kind == "template")
+        {
+            itemSlug = itemId;
+            var product = products.FirstOrDefault(x => IsPublished(x.Payload)
+                && string.Equals(ReadString(x.Payload, "slug"), itemSlug, StringComparison.OrdinalIgnoreCase));
+            if (product is null)
+                return Results.BadRequest(new ApiError("PRODUCT_UNAVAILABLE", "أحد المنتجات لم يعد متاحاً."));
+            itemName = ReadString(product.Payload, "name");
+            unitPrice = ReadDecimal(product.Payload, "price") ?? 0;
+            if (unitPrice <= 0)
+                return Results.BadRequest(new ApiError("INVALID_PRODUCT_PRICE", "تعذر التحقق من سعر أحد المنتجات."));
+        }
+        else if (kind == "hosting")
+        {
+            if (!itemId.StartsWith("hosting-", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new ApiError("INVALID_HOSTING_PLAN", "معرّف باقة الاستضافة غير صالح."));
+            itemSlug = itemId["hosting-".Length..];
+            var plan = plans.FirstOrDefault(x => IsPublished(x.Payload)
+                && string.Equals(ReadString(x.Payload, "slug"), itemSlug, StringComparison.OrdinalIgnoreCase));
+            if (plan is null)
+                return Results.BadRequest(new ApiError("HOSTING_PLAN_UNAVAILABLE", "باقة الاستضافة لم تعد متاحة."));
+            if (!requested.TryGetProperty("price", out var requestedPrice) || !requestedPrice.TryGetDecimal(out var selectedPrice))
+                return Results.BadRequest(new ApiError("INVALID_HOSTING_PRICE", "تعذر التحقق من سعر باقة الاستضافة."));
+            var monthly = ReadDecimal(plan.Payload, "monthlyPrice");
+            var annual = ReadDecimal(plan.Payload, "annualPrice");
+            if (selectedPrice <= 0 || (selectedPrice != monthly && selectedPrice != annual))
+                return Results.BadRequest(new ApiError("HOSTING_PRICE_CHANGED", "تغير سعر الباقة. حدّث السلة قبل إكمال الطلب."));
+            unitPrice = selectedPrice;
+            itemName = ReadString(plan.Payload, "name");
+        }
+        else
+        {
+            return Results.BadRequest(new ApiError("INVALID_ITEM_KIND", "نوع أحد عناصر السلة غير مدعوم."));
+        }
+
+        var lineTotal = unitPrice * quantity;
+        subtotal += lineTotal;
+        orderItems.Add(new
+        {
+            id = itemId,
+            slug = itemSlug,
+            kind,
+            name = itemName ?? "منتج",
+            quantity,
+            unitPrice,
+            total = lineTotal
+        });
+    }
+
+    var orderId = Guid.NewGuid();
+    var orderNumber = $"WB-{DateTimeOffset.UtcNow:yyyyMMdd}-{orderId.ToString("N")[..6].ToUpperInvariant()}";
+    var record = new ResourceRecord
+    {
+        Id = orderId,
+        Resource = "orders",
+        Payload = JsonSerializer.Serialize(new
+        {
+            orderNumber,
+            customerId = user.Id,
+            customerName,
+            customerEmail,
+            phone,
+            country,
+            notes,
+            items = orderItems,
+            currency = "SAR",
+            subtotal,
+            discount = 0m,
+            total = subtotal,
+            status = "pending_payment",
+            paymentStatus = "not_started",
+            fulfillmentStatus = "unfulfilled",
+            createdAt = DateTimeOffset.UtcNow
+        })
+    };
+    db.Records.Add(record);
+    db.AuditLogs.Add(Audit(principal, "create", "orders", orderId.ToString()));
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/customer/orders/{orderId}", new
+    {
+        data = new { id = orderId, orderNumber, total = subtotal, currency = "SAR", status = "pending_payment", paymentStatus = "not_started" }
+    });
+}).RequireAuthorization();
+
 // Customer order portal. Every query is scoped to the authenticated customer identity.
 var customerApi = app.MapGroup("/api/v1/customer").RequireAuthorization();
 customerApi.MapGet("/notifications", async (HttpRequest request, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
@@ -821,7 +955,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
     ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
-var writable = new HashSet<string>(["products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
+var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
@@ -861,7 +995,10 @@ foreach (var resource in resources.Keys)
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
             var validationError = await ValidateCatalogPayload(db, route, payload, id);
             if (validationError is not null) return Results.BadRequest(new ApiError("VALIDATION_ERROR", validationError));
-            record.Payload = payload.GetRawText(); record.UpdatedAt = DateTimeOffset.UtcNow;
+            var mergedPayload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(record.Payload) ?? new();
+            foreach (var property in payload.EnumerateObject())
+                mergedPayload[property.Name] = property.Value.Clone();
+            record.Payload = JsonSerializer.Serialize(mergedPayload); record.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditLogs.Add(Audit(actor, "update", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.Ok(new { data = ToRecord(record) });
@@ -1041,6 +1178,17 @@ static bool PayloadBoolean(string payload, string property)
 {
     try { using var document = JsonDocument.Parse(payload); return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True; }
     catch (JsonException) { return false; }
+}
+
+static decimal? ReadDecimal(string payload, string property)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetDecimal(out var number) ? number : null;
+    }
+    catch (JsonException) { return null; }
 }
 
 static int? ReadInteger(string payload, string property)
@@ -1231,6 +1379,23 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource == "orders")
+    {
+        var orderStatus = ReadString(payload.GetRawText(), "status");
+        var paymentStatus = ReadString(payload.GetRawText(), "paymentStatus");
+        var fulfillmentStatus = ReadString(payload.GetRawText(), "fulfillmentStatus");
+        var allowedOrderStatuses = new HashSet<string>(["pending_payment", "confirmed", "processing", "completed", "cancelled", "refunded"], StringComparer.OrdinalIgnoreCase);
+        var allowedPaymentStatuses = new HashSet<string>(["not_started", "pending", "paid", "failed", "refunded"], StringComparer.OrdinalIgnoreCase);
+        var allowedFulfillmentStatuses = new HashSet<string>(["unfulfilled", "processing", "fulfilled", "cancelled"], StringComparer.OrdinalIgnoreCase);
+        if (orderStatus is not null && !allowedOrderStatuses.Contains(orderStatus))
+            return "حالة الطلب غير صالحة.";
+        if (paymentStatus is not null && !allowedPaymentStatuses.Contains(paymentStatus))
+            return "حالة الدفع غير صالحة.";
+        if (fulfillmentStatus is not null && !allowedFulfillmentStatuses.Contains(fulfillmentStatus))
+            return "حالة تنفيذ الطلب غير صالحة.";
         return null;
     }
 

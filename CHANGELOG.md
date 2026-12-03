@@ -1,3 +1,16 @@
+# Unreleased — Order creation and checkout foundation
+
+- Implemented authenticated `POST /api/v1/checkout` to create a persistent order before payment.
+- Server-side pricing is authoritative: template prices are read from published product records; hosting prices must match the current monthly or annual plan price.
+- Order records include customer ownership, normalized line items, totals, payment state, fulfillment state, and a unique order reference.
+- Added admin order status, payment status, fulfillment status, and internal-note controls; partial admin updates now merge with existing JSON payloads to preserve unedited order details.
+- Updated checkout to require a customer account and save the order without attempting to open an unavailable payment gateway.
+- Updated the customer order portal with labels for the new order and payment states.
+
+### Validation and deployment
+
+- Render build and live order-creation verification are pending.
+- Online payment collection, payment sessions, provider webhooks, refunds through a provider, and reconciliation remain outside this phase and are the final gateway integration work.
 # Unreleased — Contact messages and service quote requests
 
 - Implemented public POST endpoints for contact messages and custom service quote requests.

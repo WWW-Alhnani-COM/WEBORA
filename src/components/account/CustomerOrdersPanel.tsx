@@ -31,6 +31,10 @@ type Props = {
 
 const statusLabels: Record<string, [string, string]> = {
   pending_payment: ['بانتظار الدفع', 'Awaiting payment'],
+  not_started: ['لم يبدأ الدفع', 'Not started'],
+  confirmed: ['تم تأكيد الطلب', 'Order confirmed'],
+  processing: ['قيد التنفيذ', 'Processing'],
+  failed: ['فشل الدفع', 'Payment failed'],
   payment_review: ['الدفع قيد المراجعة', 'Payment under review'],
   paid: ['مدفوع', 'Paid'],
   in_progress: ['قيد التنفيذ', 'In progress'],
