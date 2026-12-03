@@ -1,7 +1,4 @@
-/**
- * Proposed REST contract for the future WEBORA backend.
- * These paths are not live until a backend implements them.
- */
+/** Centralized WEBORA REST endpoint paths. */
 export const apiPaths = {
   auth: {
     register: '/api/v1/auth/register',
