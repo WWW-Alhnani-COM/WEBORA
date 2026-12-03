@@ -3,6 +3,7 @@ import { api, ApiError } from '../../lib/api'
 import './customer-orders.css'
 
 type OrderItem = { name: string; quantity: number; unitPrice?: number | null; total?: number | null }
+type OrderDownload = { id: string; filename: string; size: number; url: string; expiresAt: string }
 type CustomerOrder = {
   id: string
   orderNumber: string
@@ -61,6 +62,8 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [error, setError] = useState('')
+  const [downloads, setDownloads] = useState<OrderDownload[]>([])
+  const [downloadsLoading, setDownloadsLoading] = useState(false)
 
   const loadOrders = async () => {
     setLoading(true)
@@ -87,6 +90,15 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
     try {
       const response = await api.get<{ data: CustomerOrder }>('/api/v1/customer/orders/' + encodeURIComponent(order.id))
       setSelected(response.data.data)
+      setDownloads([])
+      if (response.data.data.paymentStatus?.toLowerCase() === 'paid') {
+        setDownloadsLoading(true)
+        try {
+          const result = await api.get<{ data: OrderDownload[] }>('/api/v1/customer/orders/' + encodeURIComponent(order.id) + '/downloads')
+          setDownloads(result.data.data ?? [])
+        } catch { setDownloads([]) }
+        finally { setDownloadsLoading(false) }
+      }
     } catch {
       setError(t('تعذر تحميل تفاصيل الطلب.', 'Could not load order details.'))
     } finally {
@@ -124,6 +136,14 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
         {order.subtotal != null && <p><span>{t('المجموع الفرعي', 'Subtotal')}</span><b>{money(order.subtotal)}</b></p>}
         {order.discount != null && <p><span>{t('الخصم', 'Discount')}</span><b>{money(order.discount)}</b></p>}
         <p className="grand-total"><span>{t('الإجمالي', 'Total')}</span><strong>{order.total == null ? '—' : money(order.total)}</strong></p>
+      </div>
+      <div className="customer-order-downloads">
+        <h4>{t('ملفات التنزيل','Available downloads')}</h4>
+        {order.paymentStatus?.toLowerCase() !== 'paid'
+          ? <p>{t('ستتاح الملفات بعد تأكيد دفع الطلب.','Files become available after payment is confirmed.')}</p>
+          : downloadsLoading ? <p>{t('جارٍ تجهيز روابط التنزيل…','Preparing download links…')}</p>
+          : downloads.length ? downloads.map(file => <a key={file.id} href={file.url} rel="noreferrer">{file.filename} ↓</a>)
+          : <p>{t('لا توجد ملفات مرتبطة بهذا الطلب بعد.','No files are attached to this order yet.')}</p>}
       </div>
       <div className="customer-order-meta">
         <p><span>{t('حالة الدفع', 'Payment status')}</span><b>{statusLabel(order.paymentStatus ?? 'pending', ar)}</b></p>

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http.Features;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -13,6 +14,8 @@ using Microsoft.EntityFrameworkCore;
 using Webora.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 55L * 1024 * 1024);
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 55L * 1024 * 1024);
 var connection = builder.Configuration.GetConnectionString("Default") ?? builder.Configuration["DATABASE_URL"];
 if (string.IsNullOrWhiteSpace(connection))
     throw new InvalidOperationException("DATABASE_URL or ConnectionStrings__Default must be configured.");
