@@ -5,6 +5,7 @@ import { CustomerOrdersPanel } from '../components/account/CustomerOrdersPanel'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 type AuthForm = { name: string; email: string; password: string; confirmPassword: string }
+type CustomerProfile = { name: string; email: string; phone: string; country: string }
 
 const initialForm: AuthForm = { name: '', email: '', password: '', confirmPassword: '' }
 
@@ -17,9 +18,15 @@ export function AccountPage() {
   const [authMessage, setAuthMessage] = useState('')
   const [sessionLoading, setSessionLoading] = useState(false)
   const [customerOrderCount, setCustomerOrderCount] = useState<number | null>(null)
+  const [profile, setProfile] = useState<CustomerProfile>({ name: '', email: accountEmail, phone: '', country: 'SA' })
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileError, setProfileError] = useState('')
+  const [profileNotice, setProfileNotice] = useState('')
 
   const tabs = [
     { id: 'overview', ar: 'نظرة عامة', en: 'Overview', icon: '⌂' },
+    { id: 'profile', ar: 'الملف الشخصي', en: 'Profile', icon: '♙' },
     { id: 'orders', ar: 'طلباتي', en: 'Orders', icon: '▤' },
     { id: 'downloads', ar: 'التنزيلات', en: 'Downloads', icon: '↓' },
     { id: 'subscriptions', ar: 'الاشتراكات', en: 'Subscriptions', icon: '◷' },
@@ -42,6 +49,18 @@ export function AccountPage() {
       .finally(() => { if (active) setSessionLoading(false) })
     return () => { active = false }
   }, [page, signedIn, setAccountEmail, setSignedIn])
+
+  useEffect(() => {
+    if (page !== 'account' || !signedIn || accountTab !== 'profile') return
+    let active = true
+    setProfileLoading(true)
+    setProfileError('')
+    api.get<{ data: CustomerProfile }>(apiPaths.customer.profile)
+      .then(response => { if (active) setProfile(response.data.data) })
+      .catch(() => { if (active) setProfileError(t('تعذر تحميل الملف الشخصي.','Could not load your profile.')) })
+      .finally(() => { if (active) setProfileLoading(false) })
+    return () => { active = false }
+  }, [page, signedIn, accountTab])
 
   if (page !== 'account') return null
 
@@ -76,6 +95,25 @@ export function AccountPage() {
         : t('تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.','We could not complete this action. Please review your details and try again.'))
     } finally {
       setAuthLoading(false)
+    }
+  }
+
+  const submitProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (profileSaving) return
+    setProfileSaving(true)
+    setProfileError('')
+    setProfileNotice('')
+    try {
+      const response = await api.put<{ data: CustomerProfile }>(apiPaths.customer.profile, {
+        name: profile.name, phone: profile.phone, country: profile.country,
+      })
+      setProfile(response.data.data)
+      setProfileNotice(t('تم حفظ بياناتك بنجاح.','Your profile has been saved.'))
+    } catch (error) {
+      setProfileError(error instanceof ApiError ? error.message : t('تعذر حفظ بياناتك حالياً.','Could not save your profile right now.'))
+    } finally {
+      setProfileSaving(false)
     }
   }
 
@@ -127,7 +165,18 @@ export function AccountPage() {
           </aside>
           <div className="account-main">
             <div className="account-main-heading"><div><span className="product-category">{t('لوحة العميل','CUSTOMER DASHBOARD')}</span><h2>{accountTab === 'overview' ? t('نظرة عامة','Overview') : tabs.find(tab => tab.id === accountTab)?.[ar ? 'ar' : 'en']}</h2><p>{t('مرحباً بك، يسعدنا وجودك معنا.','Welcome back.')}</p></div><span className="account-status"><i />{t('الحساب','ACCOUNT')}</span></div>
-            {accountTab === 'overview' ? <>
+            {accountTab === 'profile' ? <div className="account-content-card">
+              <div className="account-card-heading"><div><h3>{t('الملف الشخصي','Profile details')}</h3><p>{t('حدّث بيانات التواصل المرتبطة بحسابك.','Update the contact details associated with your account.')}</p></div></div>
+              {profileLoading ? <div className="account-empty">{t('جارٍ تحميل بياناتك…','Loading your profile…')}</div> : <form className="quote-form" onSubmit={submitProfile}>
+                <label>{t('الاسم الكامل','Full name')}<input required minLength={2} maxLength={120} value={profile.name} onChange={event => setProfile(current => ({ ...current, name: event.target.value }))}/></label>
+                <label>{t('البريد الإلكتروني','Email')}<input type="email" value={profile.email || accountEmail} disabled/></label>
+                <label>{t('رقم الجوال','Phone')}<input required minLength={6} maxLength={40} type="tel" value={profile.phone} onChange={event => setProfile(current => ({ ...current, phone: event.target.value }))}/></label>
+                <label>{t('الدولة','Country')}<select value={profile.country} onChange={event => setProfile(current => ({ ...current, country: event.target.value }))}><option value="SA">{t('السعودية','Saudi Arabia')}</option><option value="AE">{t('الإمارات','United Arab Emirates')}</option><option value="YE">{t('اليمن','Yemen')}</option><option value="KW">{t('الكويت','Kuwait')}</option><option value="QA">{t('قطر','Qatar')}</option><option value="BH">{t('البحرين','Bahrain')}</option><option value="OM">{t('عُمان','Oman')}</option><option value="OTHER">{t('دولة أخرى','Other')}</option></select></label>
+                {profileError && <div className="form-feedback form-feedback-error wide-field" role="alert">{profileError}</div>}
+                {profileNotice && <div className="form-feedback form-feedback-success wide-field" role="status">{profileNotice}</div>}
+                <button className="button button-dark wide-field" disabled={profileSaving}>{profileSaving ? t('جارٍ الحفظ…','Saving…') : t('حفظ التغييرات','Save changes')} ↗</button>
+              </form>}
+            </div> : accountTab === 'overview' ? <>
               <div className="account-stat-grid"><article><span className="account-stat-icon">▤</span><strong>{customerOrderCount === null ? '—' : customerOrderCount}</strong><span>{t('إجمالي الطلبات','Total orders')}</span></article><article><span className="account-stat-icon">↓</span><strong>—</strong><span>{t('التنزيلات','Downloads')}</span></article><article><span className="account-stat-icon">◷</span><strong>—</strong><span>{t('الاشتراكات النشطة','Active subscriptions')}</span></article></div>
               <CustomerOrdersPanel compact ar={ar} t={t} money={amount => money(amount)} onViewAll={() => setAccountTab('orders')} onCountChange={setCustomerOrderCount} />
             </> : accountTab === 'support' ? <div className="account-content-card account-support-card"><span className="account-empty-icon">?</span><h3>{t('كيف يمكننا مساعدتك؟','How can we help?')}</h3><p>{t('تواصل مع فريق ويبورا للحصول على المساعدة بشأن حسابك أو طلباتك أو خدماتك.','Contact WEBORA for help with your account, orders, or services.')}</p><a className="button button-dark" href="https://wa.me/966503104101" target="_blank" rel="noreferrer">{t('تواصل مع الدعم','Contact support')} ↗</a></div> : accountTab === 'orders' ? <CustomerOrdersPanel ar={ar} t={t} money={amount => money(amount)} /> : <div className="account-content-card"><div className="account-card-heading"><div><h3>{tabs.find(tab => tab.id === accountTab)?.[ar ? 'ar' : 'en']}</h3><p>{accountTab === 'downloads' ? t('ملفاتك ومنتجاتك الرقمية.','Your files and digital products.') : t('إدارة خططك وخدماتك المستمرة.','Manage your ongoing plans and services.')}</p></div></div><div className="account-empty"><span className="account-empty-icon">{accountTab === 'downloads' ? '↓' : '◷'}</span><h3>{accountTab === 'downloads' ? t('لا توجد تنزيلات متاحة','No downloads available') : t('لا توجد اشتراكات نشطة','No active subscriptions')}</h3><p>{t('ستظهر العناصر المرتبطة بحسابك في هذا القسم.','Items associated with your account will appear here.')}</p></div></div>}

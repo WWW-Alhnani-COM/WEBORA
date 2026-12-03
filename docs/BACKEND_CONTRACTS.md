@@ -176,3 +176,11 @@ Accepts a customer contact object and cart items. The server verifies the authen
 A successful request creates an `orders` record with a unique order number, customer identity, normalized line items, `status=pending_payment`, `paymentStatus=not_started`, and `fulfillmentStatus=unfulfilled`. The response returns the order ID, order number, total, currency, and initial states.
 
 This endpoint records the order only. It does not create a payment session, collect money, or mark the order paid. Payment gateway sessions and verified provider webhooks are a separate integration.
+
+
+## Customer profile
+
+- `GET /api/v1/customer/profile` returns the authenticated customer's name, email, phone, and country.
+- `PUT /api/v1/customer/profile` accepts `name`, `phone`, and `country`; the email address remains managed by the authentication account.
+- Profile data is stored in the `customer-profiles` resource and scoped by the authenticated Identity user ID.
+- The administrator customer listing is sourced from ASP.NET Identity customer accounts and their associated profile records.

@@ -1,3 +1,13 @@
+# Unreleased — Customer profile management
+
+- Added authenticated customer profile read/update endpoints backed by PostgreSQL.
+- Profile updates validate name, phone, and country and synchronize the customer's display-name claim.
+- Updated the customer account portal with a profile editor and save feedback.
+- Updated the administrator customer list to read actual ASP.NET Identity customer accounts joined with saved profile details instead of a disconnected generic records collection.
+
+### Validation and deployment
+
+- Render build and live profile read/update verification are pending.
 # Unreleased — Order creation and checkout foundation
 
 - Implemented authenticated `POST /api/v1/checkout` to create a persistent order before payment.
