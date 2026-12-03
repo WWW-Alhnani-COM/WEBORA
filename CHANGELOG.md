@@ -1,3 +1,13 @@
+# Unreleased — Mobile navigation and original blog actions
+
+- Added the original Home navigation link to the mobile menu as a database-managed mobile placement, without adding it to the desktop menu.
+- Extended navigation admin validation and editor placement options to include mobile links.
+- Restored the original distinct call-to-action labels on the three existing blog cards using CMS fields.
+- The follow-up migration inserts the missing mobile Home link and fills blog CTA labels only when those fields are absent, preserving administrator edits.
+
+### Validation and deployment
+
+- Render migration, build, and mobile-menu verification are pending.
 # Unreleased — Cryptography dependency security patch
 
 - Pin `System.Security.Cryptography.Pkcs` to patched version `9.0.21` to address GitHub security advisories GHSA-846f-f764-76mx (High) and GHSA-2fmv-rv2c-59x7 (Moderate), which affect versions through 9.0.20.
