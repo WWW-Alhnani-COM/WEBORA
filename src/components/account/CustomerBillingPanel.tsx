@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
+import './customer-billing.css'
 
 type BillingRecord = {
   id: string
