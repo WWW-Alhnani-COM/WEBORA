@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode, type Dispatch, type SetState
 import type { CartLine, Template } from '../types/storefront'
 import type { PageRoute } from '../config/routes'
 
-type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string }
+type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
 type AccountTab = 'overview' | 'orders' | 'downloads' | 'subscriptions' | 'support'
 
