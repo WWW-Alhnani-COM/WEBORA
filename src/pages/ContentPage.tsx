@@ -165,7 +165,7 @@ export function ContentPage() {
       {(page === 'privacy' || page === 'terms' || page === 'licenses' || page === 'refunds') && !cmsPage && <div className="legal-document">
         <div className="legal-meta"><span>{t('آخر مراجعة: 2 ديسمبر 2026','Last reviewed: December 2, 2026')}</span><span>{t('ويبورا','WEBORA')}</span></div>
         {legalCopy[page].ar.map((section, index) => <section className="legal-section" key={section.title}><h2>{t(section.title, legalCopy[page].en[index].title)}</h2>{section.body.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{t(paragraph, legalCopy[page].en[index].body[paragraphIndex])}</p>)}</section>)}
-        <div className="legal-contact-note"><strong>{t('للاستفسارات حول هذه السياسة','Questions about this policy')}</strong><p>{t('يمكنك التواصل مع ويبورا عبر قناة واتساب الموضحة في الموقع.','You can contact WEBORA through the WhatsApp channel shown on this website.')}</p><a href="https://wa.me/966503104101">WhatsApp ↗</a></div>
+        <div className="legal-contact-note"><strong>{t('للاستفسارات حول هذه السياسة','Questions about this policy')}</strong><p>{t('يمكنك التواصل مع ويبورا عبر قناة واتساب الموضحة في الموقع.','You can contact WEBORA through the WhatsApp channel shown on this website.')}</p><a href={'https://wa.me/' + storeSettings.whatsapp.replace(/[^0-9]/g, '')}>WhatsApp ↗</a></div>
       </div>}
     </section>
   )
