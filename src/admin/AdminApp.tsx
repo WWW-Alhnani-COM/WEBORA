@@ -136,7 +136,7 @@ export function AdminApp(){
   }
   setValues(initial)
  }
- function editRecord(row:Row){setEditing(row);setCreating(false);const defaults:Record<string,unknown>={placement:'hero',desktopAspectRatio:'16:9',mobileAspectRatio:'3:4',containerWidth:'contained',borderRadius:24,contentAlignment:'start',imageFit:'cover',imagePosition:'center',showArrows:true,showDots:true,autoPlay:true,autoPlaySeconds:7,marginTop:24,marginBottom:32};setValues(Object.fromEntries((resource?.fields??[]).map(f=>{const value=row[f.key]===undefined?(section==='banners'?(defaults[f.key]??''):''):row[f.key];return [f.key,f.type==='datetime-local'?toLocalDateTime(value):Array.isArray(value)?value.join('\n'):String(value??'')]})))}
+ function editRecord(row:Row){setEditing(row);setCreating(false);const defaults:Record<string,unknown>={placement:'hero',desktopAspectRatio:'16:9',mobileAspectRatio:'3:4',containerWidth:'contained',borderRadius:24,contentAlignment:'start',imageFit:'cover',imagePosition:'center',showArrows:true,showDots:true,autoPlay:true,autoPlaySeconds:7,marginTop:24,marginBottom:32};setValues(Object.fromEntries((resource?.fields??[]).map(f=>{const value=row[f.key]===undefined?(section==='banners'?(defaults[f.key]??''):''):row[f.key];return [f.key,f.key==='messages'?JSON.stringify(value??[],null,2):f.type==='datetime-local'?toLocalDateTime(value):Array.isArray(value)?value.join('\n'):String(value??'')]})))}
  async function save(e:FormEvent){
   e.preventDefault();if(!resource)return
   if(section==='banners'&&values.startsAt&&values.endsAt&&new Date(values.endsAt).getTime()<=new Date(values.startsAt).getTime()){
