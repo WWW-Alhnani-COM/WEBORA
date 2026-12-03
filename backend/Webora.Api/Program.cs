@@ -1054,7 +1054,7 @@ foreach (var resource in resources.Keys)
                 };
             }).ToList();
             if (!string.IsNullOrWhiteSpace(search))
-                rows = rows.Where(row => row.ToString()!.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+                rows = rows.Where(row => ((Dictionary<string, object?>)row).Values.Any(value => value?.ToString()?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)).ToList();
             return Results.Ok(new { data = rows.Skip((page - 1) * size).Take(size).ToArray(), meta = new { page, pageSize = size, total = rows.Count } });
         }
         var query = db.Records.AsNoTracking().Where(x => x.Resource == route && !x.Archived);
