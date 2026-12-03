@@ -1175,18 +1175,38 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["subscriptions"] = ["sales.read"], ["invoices"] = ["sales.read"], ["support-tickets"] = ["support.read"],
     ["content/pages"] = ["content.read"], ["content/articles"] = ["content.read"], ["promotions"] = ["catalog.read"],
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
-    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
+    ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"], ["roles"] = ["settings.read"]
 };
 var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "support-tickets", "subscriptions", "invoices", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
     var route = resource;
-    admin.MapGet("/" + route, async (HttpRequest request, AppDbContext db, UserManager<IdentityUser> users) =>
+    admin.MapGet("/" + route, async (HttpRequest request, AppDbContext db, UserManager<IdentityUser> users, RoleManager<IdentityRole> roleManager) =>
     {
         var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
         var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
         var search = request.Query["search"].ToString();
+        if (string.Equals(route, "roles", StringComparison.OrdinalIgnoreCase))
+        {
+            var identityRoles = await roleManager.Roles.OrderBy(x => x.Name).ToListAsync();
+            var roleRows = new List<object>();
+            foreach (var identityRole in identityRoles)
+            {
+                var claims = await roleManager.GetClaimsAsync(identityRole);
+                var members = await users.GetUsersInRoleAsync(identityRole.Name ?? "");
+                roleRows.Add(new Dictionary<string, object?>
+                {
+                    ["id"] = identityRole.Id,
+                    ["name"] = identityRole.Name,
+                    ["memberCount"] = members.Count,
+                    ["permissions"] = claims.Select(x => x.Value).Distinct().OrderBy(x => x).ToArray()
+                });
+            }
+            if (!string.IsNullOrWhiteSpace(search))
+                roleRows = roleRows.Where(row => ((Dictionary<string, object?>)row).Values.Any(value => value?.ToString()?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+            return Results.Ok(new { data = roleRows.Skip((page - 1) * size).Take(size).ToArray(), meta = new { page, pageSize = size, total = roleRows.Count } });
+        }
         if (string.Equals(route, "customers", StringComparison.OrdinalIgnoreCase))
         {
             var customerUsers = (await users.GetUsersInRoleAsync(CustomerAuthRules.CustomerRole))
