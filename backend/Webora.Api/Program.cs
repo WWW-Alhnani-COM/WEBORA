@@ -1119,7 +1119,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
     ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
-var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
+var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "support-tickets", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
@@ -1569,6 +1569,19 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource == "support-tickets")
+    {
+        var ticketStatus = ReadString(payload.GetRawText(), "status");
+        var ticketPriority = ReadString(payload.GetRawText(), "priority");
+        var allowedTicketStatuses = new HashSet<string>(["open", "in_progress", "waiting_customer", "resolved", "closed"], StringComparer.OrdinalIgnoreCase);
+        var allowedTicketPriorities = new HashSet<string>(["low", "normal", "high", "urgent"], StringComparer.OrdinalIgnoreCase);
+        if (ticketStatus is not null && !allowedTicketStatuses.Contains(ticketStatus))
+            return "حالة تذكرة الدعم غير صالحة.";
+        if (ticketPriority is not null && !allowedTicketPriorities.Contains(ticketPriority))
+            return "أولوية تذكرة الدعم غير صالحة.";
         return null;
     }
 
