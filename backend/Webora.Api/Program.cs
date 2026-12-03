@@ -186,6 +186,87 @@ app.MapGet("/api/v1/content/banners", async (AppDbContext db) =>
 });
 
 
+// Public, database-backed storefront content. Draft and archived records are never exposed.
+app.MapGet("/api/v1/services", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "services" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = ReadString(x.Payload, "slug") ?? x.Id.ToString(),
+            title = ReadString(x.Payload, "name") ?? "",
+            en = ReadString(x.Payload, "nameEn") ?? ReadString(x.Payload, "name") ?? "",
+            desc = ReadString(x.Payload, "description") ?? "",
+            enDesc = ReadString(x.Payload, "descriptionEn") ?? ReadString(x.Payload, "description") ?? "",
+            price = ReadString(x.Payload, "priceLabel") ?? ("يبدأ من " + (ReadDecimal(x.Payload, "startingPrice")?.ToString("N0") ?? "0") + " ر.س"),
+            priceEn = ReadString(x.Payload, "priceLabelEn") ?? ("From SAR " + (ReadDecimal(x.Payload, "startingPrice")?.ToString("N0") ?? "0"))
+        }).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/hosting/plans", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "hosting/plans" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = ReadString(x.Payload, "slug") ?? x.Id.ToString(),
+            name = ReadString(x.Payload, "name") ?? "",
+            en = ReadString(x.Payload, "nameEn") ?? ReadString(x.Payload, "name") ?? "",
+            price = ReadDecimal(x.Payload, "monthlyPrice") ?? 0,
+            annualPrice = ReadDecimal(x.Payload, "annualPrice") ?? 0,
+            period = "شهرياً",
+            enPeriod = "monthly",
+            features = ReadStringList(x.Payload, "features"),
+            enFeatures = ReadStringList(x.Payload, "featuresEn"),
+            featured = PayloadBoolean(x.Payload, "featured")
+        }).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/content/pages/{slug}", async (string slug, AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/pages" && !x.Archived).ToListAsync();
+    var page = records.FirstOrDefault(x => string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)
+        && IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow));
+    return page is null ? Results.NotFound(new ApiError("NOT_FOUND", "الصفحة غير متاحة.")) : Results.Ok(new { data = ToRecord(page) });
+});
+
+app.MapGet("/api/v1/content/articles", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/articles" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderByDescending(x => ReadDateTimeOffset(x.Payload, "publishedAt") ?? x.CreatedAt)
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/content/navigation", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/navigation" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data });
+});
+
+app.MapGet("/api/v1/content/store-settings", async (AppDbContext db) =>
+{
+    var item = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
+    if (item is null) return Results.Ok(new { data = new { storeName = "WEBORA", tagline = "", supportEmail = "", whatsapp = "", currency = "SAR", locale = "ar" } });
+    return Results.Ok(new { data = new
+    {
+        storeName = ReadString(item.Payload, "storeName") ?? "WEBORA",
+        tagline = ReadString(item.Payload, "tagline") ?? "",
+        supportEmail = ReadString(item.Payload, "supportEmail") ?? "",
+        whatsapp = ReadString(item.Payload, "whatsapp") ?? "",
+        currency = ReadString(item.Payload, "currency") ?? "SAR",
+        locale = ReadString(item.Payload, "locale") ?? "ar"
+    } });
+});
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
@@ -893,6 +974,18 @@ app.MapFallback(async context =>
 
 app.Run();
 
+
+static decimal? ReadDecimal(string payload, string property)
+{
+    try { using var document = JsonDocument.Parse(payload); return document.RootElement.TryGetProperty(property, out var value) && value.TryGetDecimal(out var number) ? number : null; }
+    catch (JsonException) { return null; }
+}
+
+static string[] ReadStringList(string payload, string property)
+{
+    var value = ReadString(payload, property);
+    return string.IsNullOrWhiteSpace(value) ? [] : value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
 
 static bool PayloadBoolean(string payload, string property)
 {
