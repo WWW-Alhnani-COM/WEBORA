@@ -200,3 +200,8 @@ This endpoint records the order only. It does not create a payment session, coll
 - `GET /api/v1/settings/store` returns the public store name, bilingual taglines, announcement copy, footer description, WhatsApp contact, and locale/currency settings.
 - Administrators update settings through `GET/PUT /api/v1/admin/settings/store`.
 - Settings are stored as a single `settings/store` PostgreSQL record and are consumed by the storefront header and footer.
+
+
+## Storefront marketing CMS records
+
+The public `GET /api/v1/content/pages/{slug}` endpoint also serves the `home`, `services`, and `hosting` page copy. Their structured bilingual content is stored in the `content` JSON string of the corresponding `content/pages` records and can be edited through the Pages section in the admin dashboard.

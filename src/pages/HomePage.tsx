@@ -5,6 +5,7 @@ import { WeboraHeroBanner, type WeboraHeroSlide } from '../components/WeboraHero
 import { api, getApiBaseUrl } from '../lib/api'
 import type { PageRoute } from '../config/routes'
 
+type HomeContent = Record<string, string>
 type BannerRecord = {
   id: string
   eyebrow?: string
@@ -46,69 +47,6 @@ type BannerRecord = {
   autoPlaySeconds?: number
 }
 
-const fallbackBanners: BannerRecord[] = [
-  {
-    id: 'legacy-templates',
-    eyebrow: 'مساحتك الرقمية تبدأ من هنا',
-    eyebrowEn: 'Your digital space starts here',
-    title: 'كل ما يحتاجه مشروعك،',
-    titleEn: 'Everything your business needs,',
-    accent: 'في عالم رقمي واحد.',
-    accentEn: 'in one digital world.',
-    description: 'قوالب مواقع احترافية، تطوير مخصص، واستضافة موثوقة. أدوات رقمية تساعد أفكارك على النمو بثقة.',
-    descriptionEn: 'Professional website templates, custom development, and dependable hosting for your growing business.',
-    primaryLabel: 'استكشف القوالب',
-    primaryLabelEn: 'Explore templates',
-    primaryTarget: 'templates',
-    secondaryLabel: 'اطلب خدمة مخصصة',
-    secondaryLabelEn: 'Request a service',
-    secondaryTarget: 'services',
-    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
-    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
-    position: 1, placement: 'hero', desktopAspectRatio: '16:9', mobileAspectRatio: '3:4',
-  },
-  {
-    id: 'legacy-services',
-    eyebrow: 'حلول رقمية تنمو معك',
-    eyebrowEn: 'Digital solutions that grow with you',
-    title: 'حوّل فكرتك إلى',
-    titleEn: 'Turn your idea into',
-    accent: 'تجربة رقمية متكاملة.',
-    accentEn: 'a complete digital experience.',
-    description: 'من تصميم المواقع إلى تطوير المنصات والحلول المخصصة، نبني تجربة تناسب أهداف أعمالك.',
-    descriptionEn: 'From websites to platforms and tailored solutions, we build digital experiences around your business goals.',
-    primaryLabel: 'اكتشف خدماتنا',
-    primaryLabelEn: 'Explore services',
-    primaryTarget: 'services',
-    secondaryLabel: 'تحدث مع فريقنا',
-    secondaryLabelEn: 'Talk to our team',
-    secondaryTarget: 'contact',
-    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
-    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
-    position: 2, placement: 'hero', desktopAspectRatio: '16:9', mobileAspectRatio: '3:4',
-  },
-  {
-    id: 'legacy-hosting',
-    eyebrow: 'استضافة تدعم طموحك',
-    eyebrowEn: 'Hosting for your ambitions',
-    title: 'أطلق حضورك',
-    titleEn: 'Launch your online',
-    accent: 'الرقمي بثقة.',
-    accentEn: 'presence with confidence.',
-    description: 'خطط استضافة واضحة وخيارات مرنة تساعد موقعك على الانطلاق والاستمرار.',
-    descriptionEn: 'Flexible hosting plans designed to help your website launch and scale.',
-    primaryLabel: 'استكشف الاستضافة',
-    primaryLabelEn: 'Explore hosting',
-    primaryTarget: 'hosting',
-    secondaryLabel: 'تواصل معنا',
-    secondaryLabelEn: 'Contact us',
-    secondaryTarget: 'contact',
-    note: 'تصميم متقن. تجربة أبسط. نتائج أوضح.',
-    noteEn: 'Thoughtful design. Simpler experiences. Clearer results.',
-    position: 3, placement: 'hero', desktopAspectRatio: '16:9', mobileAspectRatio: '3:4',
-  },
-]
-
 const pageTargets = new Set<PageRoute>(['home', 'templates', 'services', 'hosting', 'about', 'contact', 'faq', 'blog'])
 
 function safeTarget(value: string | undefined, fallback: PageRoute): PageRoute {
@@ -118,6 +56,7 @@ function safeTarget(value: string | undefined, fallback: PageRoute): PageRoute {
 export function HomePage() {
   const { page, ar, t, navigate, templates, services, categories, setCategory } = useStorefront()
   const [remoteBanners, setRemoteBanners] = useState<BannerRecord[] | null>(null)
+  const [homeContent, setHomeContent] = useState<HomeContent>({})
 
   useEffect(() => {
     if (page !== 'home' || !getApiBaseUrl()) return
@@ -132,8 +71,21 @@ export function HomePage() {
     return () => { active = false }
   }, [page])
 
+  useEffect(() => {
+    if (page !== 'home' || !getApiBaseUrl()) return
+    let active = true
+    api.get<{ data: { content?: string } }>('/api/v1/content/pages/home')
+      .then(response => {
+        if (!active) return
+        try { setHomeContent(JSON.parse(response.data.data.content ?? '{}') as HomeContent) }
+        catch { setHomeContent({}) }
+      })
+      .catch(() => { if (active) setHomeContent({}) })
+    return () => { active = false }
+  }, [page])
+
   const slides = useMemo<WeboraHeroSlide[]>(() => {
-    const source = remoteBanners ?? fallbackBanners
+    const source = remoteBanners ?? []
     return source.map(banner => ({
       id: banner.id,
       eyebrow: (ar ? banner.eyebrow : banner.eyebrowEn) || banner.eyebrow || '',
@@ -161,19 +113,19 @@ export function HomePage() {
   const inlineAfterCatalog = slides.filter(slide => !slide.placement || slide.placement === 'inline' || slide.placement === 'inline-after-catalog')
   const inlineBeforeCategories = slides.filter(slide => slide.placement === 'inline-before-categories')
   const inlineBeforeHosting = slides.filter(slide => slide.placement === 'inline-before-hosting')
-  const fallbackNote = t('تصميم متقن. تجربة أبسط. نتائج أوضح.','Thoughtful design. Simpler experiences. Clearer results.')
+  const fallbackNote = ar ? homeContent.bannerNote ?? '' : homeContent.bannerNoteEn ?? ''
 
   return (
     page === 'home' && <>
       {topBanners.length > 0 && <WeboraHeroBanner slides={topBanners} ar={ar} note={fallbackNote} onNavigate={navigate} placement='top' />}
       {heroBanners.length > 0 && <WeboraHeroBanner slides={heroBanners} ar={ar} note={fallbackNote} onNavigate={navigate} placement='hero' />}
-      <section className="section-wrap home-catalog"><div className="section-heading"><div><div className="eyebrow"><span />{t('قوالب مختارة','CURATED TEMPLATES')}</div><h2>{t('ابدأ مشروعك من أساس جاهز','A head start for your next project')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('عرض جميع القوالب','Browse all templates')} ↗</button></div><div className="product-grid">{templates.slice(0,3).map(item => <TemplateCard key={item.id} item={item} />)}</div></section>
+      <section className="section-wrap home-catalog"><div className="section-heading"><div><div className="eyebrow"><span />{(ar ? homeContent.catalogEyebrow : homeContent.catalogEyebrowEn) ?? ''}</div><h2>{(ar ? homeContent.catalogHeading : homeContent.catalogHeadingEn) ?? ''}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{(ar ? homeContent.catalogLink : homeContent.catalogLinkEn) ?? ''} ↗</button></div><div className="product-grid">{templates.slice(0,3).map(item => <TemplateCard key={item.id} item={item} />)}</div></section>
       {inlineAfterCatalog.length > 0 && <WeboraHeroBanner slides={inlineAfterCatalog} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
-      <section className="section-wrap home-services"><div className="section-heading"><div><div className="eyebrow"><span />{t('خدماتنا','OUR SERVICES')}</div><h2>{t('من الفكرة إلى الإطلاق','From idea to launch')}</h2></div><button className="text-link" onClick={() => navigate('services')}>{t('كل الخدمات','All services')} ↗</button></div><div className="service-grid">{services.slice(0,3).map(service => <article className="service-card" key={service.id}><span className="service-number">0{services.indexOf(service)+1}</span><h3>{ar ? service.title : service.en}</h3><p>{ar ? service.desc : service.enDesc}</p><button onClick={() => navigate('services')}>{t('اطلب الخدمة','Request service')} ↗</button></article>)}</div></section>
+      <section className="section-wrap home-services"><div className="section-heading"><div><div className="eyebrow"><span />{(ar ? homeContent.servicesEyebrow : homeContent.servicesEyebrowEn) ?? ''}</div><h2>{(ar ? homeContent.servicesHeading : homeContent.servicesHeadingEn) ?? ''}</h2></div><button className="text-link" onClick={() => navigate('services')}>{(ar ? homeContent.servicesLink : homeContent.servicesLinkEn) ?? ''} ↗</button></div><div className="service-grid">{services.slice(0,3).map(service => <article className="service-card" key={service.id}><span className="service-number">0{services.indexOf(service)+1}</span><h3>{ar ? service.title : service.en}</h3><p>{ar ? service.desc : service.enDesc}</p><button onClick={() => navigate('services')}>{t('اطلب الخدمة','Request service')} ↗</button></article>)}</div></section>
       {inlineBeforeCategories.length > 0 && <WeboraHeroBanner slides={inlineBeforeCategories} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
-      <section className="section-wrap category-discovery"><div className="section-heading"><div><div className="eyebrow"><span />{t('تصفح حسب المجال','BROWSE BY INDUSTRY')}</div><h2>{t('قوالب لمجالات متنوعة','Templates for different industries')}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{t('كل التصنيفات','All categories')} ↗</button></div><div className="category-discovery-grid">{categories.filter(item => item !== 'الكل').slice(0,6).map((item,index) => <button key={item} onClick={() => { setCategory(item); navigate('templates') }}><span>0{index+1}</span><strong>{ar ? item : templates.find(template => template.category === item)?.categoryEn}</strong><i>↗</i></button>)}</div></section>
+      <section className="section-wrap category-discovery"><div className="section-heading"><div><div className="eyebrow"><span />{(ar ? homeContent.categoriesEyebrow : homeContent.categoriesEyebrowEn) ?? ''}</div><h2>{(ar ? homeContent.categoriesHeading : homeContent.categoriesHeadingEn) ?? ''}</h2></div><button className="text-link" onClick={() => navigate('templates')}>{(ar ? homeContent.categoriesLink : homeContent.categoriesLinkEn) ?? ''} ↗</button></div><div className="category-discovery-grid">{categories.filter(item => item !== 'الكل').slice(0,6).map((item,index) => <button key={item} onClick={() => { setCategory(item); navigate('templates') }}><span>0{index+1}</span><strong>{ar ? item : templates.find(template => template.category === item)?.categoryEn}</strong><i>↗</i></button>)}</div></section>
       {inlineBeforeHosting.length > 0 && <WeboraHeroBanner slides={inlineBeforeHosting} ar={ar} note={fallbackNote} onNavigate={navigate} placement='inline' />}
-      <section className="home-hosting"><div><div className="eyebrow"><span />{t('استضافة تناسب نموك','HOSTING THAT SCALES')}</div><h2>{t('بنية موثوقة لحضورك الرقمي.','Reliable infrastructure for your online presence.')}</h2><p>{t('اختر باقة استضافة واضحة، وابدأ بتجهيز موقعك.','Choose a straightforward hosting plan and get your website ready.')}</p><button className="button button-white" onClick={() => navigate('hosting')}>{t('استكشف الباقات','Explore plans')} ↗</button></div><div className="hosting-orbit">W.</div></section>
+      <section className="home-hosting"><div><div className="eyebrow"><span />{(ar ? homeContent.hostingEyebrow : homeContent.hostingEyebrowEn) ?? ''}</div><h2>{(ar ? homeContent.hostingHeading : homeContent.hostingHeadingEn) ?? ''}</h2><p>{(ar ? homeContent.hostingDescription : homeContent.hostingDescriptionEn) ?? ''}</p><button className="button button-white" onClick={() => navigate('hosting')}>{(ar ? homeContent.hostingCta : homeContent.hostingCtaEn) ?? ''} ↗</button></div><div className="hosting-orbit">W.</div></section>
     </>
   )
 }

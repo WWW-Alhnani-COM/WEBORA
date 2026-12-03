@@ -194,7 +194,7 @@ function App() {
 
   if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) return <AdminApp />
 
-  return <StorefrontProvider value={{ page, ar, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
+  return <StorefrontProvider value={{ page, ar, whatsapp: storeSettings.whatsapp, t, navigate, templates, services, categories, category, setCategory, setPage, search, setSearch, selectedTemplate, setSelectedTemplate, money, addToCart, visibleTemplates, billingCycle, setBillingCycle, hostingPlans, domainName, setDomainName, domainMessage, setDomainMessage, checkDomain, cart, changeQty, subtotal, total, setCart, signedIn, setSignedIn, accountEmail, setAccountEmail, accountTab, setAccountTab }}>
   <main className={ar ? 'app arabic commerce-app' : 'app english commerce-app'} dir={ar ? 'rtl' : 'ltr'} lang={language}>
     {header}
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}

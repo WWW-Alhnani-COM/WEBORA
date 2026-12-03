@@ -1,3 +1,14 @@
+# Unreleased — Storefront marketing content CMS
+
+- Seeded the existing homepage, services-page, and hosting-page marketing copy into PostgreSQL CMS records.
+- Removed the hardcoded legacy banner fallback; homepage banners now come only from published database records.
+- Updated homepage section headings, links, banner note, and hosting CTA copy to load from the CMS.
+- Updated services and hosting page headings, descriptions, quote benefits, budget options, domain copy, and disclaimers to load from CMS records.
+- Reused the shared store WhatsApp setting in the hosting and legal pages.
+
+### Validation and deployment
+
+- Render build and live storefront verification are pending.
 # Unreleased — Shared storefront identity and settings
 
 - Seeded current WEBORA store identity, announcement copy, footer description, WhatsApp contact, currency, and locale into PostgreSQL.
