@@ -184,3 +184,12 @@ This endpoint records the order only. It does not create a payment session, coll
 - `PUT /api/v1/customer/profile` accepts `name`, `phone`, and `country`; the email address remains managed by the authentication account.
 - Profile data is stored in the `customer-profiles` resource and scoped by the authenticated Identity user ID.
 - The administrator customer listing is sourced from ASP.NET Identity customer accounts and their associated profile records.
+
+
+## Customer support tickets
+
+- `GET /api/v1/customer/support-tickets` lists tickets belonging to the authenticated customer.
+- `POST /api/v1/customer/support-tickets` creates a ticket with `subject`, optional `category`, and initial `message`.
+- `GET /api/v1/customer/support-tickets/{id}` returns a ticket only when it belongs to the authenticated customer.
+- `POST /api/v1/customer/support-tickets/{id}/messages` appends a customer reply while the ticket is open.
+- Administrators use `GET/PATCH /api/v1/admin/support-tickets` to review and update ticket status, priority, and internal notes, and `POST /api/v1/admin/support-tickets/{id}/messages` to reply. Admin replies move the ticket to `waiting_customer`.
