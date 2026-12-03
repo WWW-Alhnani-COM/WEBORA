@@ -19,6 +19,7 @@ if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || 
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
+builder.Services.AddDataProtection().SetApplicationName("WEBORA").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
     o.Password.RequiredLength = 12;
