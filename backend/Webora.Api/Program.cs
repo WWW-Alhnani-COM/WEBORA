@@ -904,6 +904,15 @@ admin.MapGet("/settings/store", async (AppDbContext db) =>
 }).RequireAuthorization("Permission:settings.read");
 admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
 {
+    var storeName = ReadString(payload.GetRawText(), "storeName");
+    var currency = ReadString(payload.GetRawText(), "currency") ?? "SAR";
+    var locale = ReadString(payload.GetRawText(), "locale") ?? "ar";
+    if (string.IsNullOrWhiteSpace(storeName) || storeName.Length > 100)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "اسم المتجر مطلوب وبحد أقصى 100 حرف."));
+    if (!string.Equals(currency, "SAR", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "العملة المدعومة حالياً هي SAR."));
+    if (locale is not ("ar" or "en"))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "اللغة الافتراضية يجب أن تكون ar أو en."));
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     if (item is null) { item = new ResourceRecord { Resource = "settings/store" }; db.Records.Add(item); }
     item.Payload = payload.GetRawText(); item.UpdatedAt = DateTimeOffset.UtcNow;
@@ -1184,12 +1193,21 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         return null;
     }
 
-    if (resource is not ("products" or "categories")) return null;
-    var name = payload.TryGetProperty("name", out var nameValue) && nameValue.ValueKind == JsonValueKind.String
-        ? nameValue.GetString()?.Trim() : null;
-    var slug = payload.TryGetProperty("slug", out var slugValue) && slugValue.ValueKind == JsonValueKind.String
-        ? slugValue.GetString()?.Trim().ToLowerInvariant() : null;
-    if (string.IsNullOrWhiteSpace(name)) return "اسم السجل مطلوب.";
+    if (resource == "content/navigation")
+    {
+        var label = ReadString(payload.GetRawText(), "label");
+        var href = ReadString(payload.GetRawText(), "href");
+        if (string.IsNullOrWhiteSpace(label) || label.Length > 80) return "اسم رابط التنقل مطلوب وبحد أقصى 80 حرفاً.";
+        if (string.IsNullOrWhiteSpace(href) || href.Length > 300 || !(href.StartsWith("/", StringComparison.Ordinal) || Uri.TryCreate(href, UriKind.Absolute, out var link) && link.Scheme == Uri.UriSchemeHttps))
+            return "وجهة رابط التنقل يجب أن تكون مساراً داخلياً أو رابط HTTPS.";
+        return null;
+    }
+
+    if (resource is not ("products" or "categories" or "services" or "hosting/plans" or "content/pages" or "content/articles")) return null;
+    var titleKey = resource is "content/pages" or "content/articles" ? "title" : "name";
+    var name = ReadString(payload.GetRawText(), titleKey);
+    var slug = ReadString(payload.GetRawText(), "slug")?.ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 180) return "اسم السجل أو عنوانه مطلوب وبحد أقصى 180 حرفاً.";
     if (string.IsNullOrWhiteSpace(slug) || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
         return "الرابط المختصر مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
 
@@ -1214,6 +1232,20 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         if (payload.TryGetProperty("stockQuantity", out var stock) && stock.ValueKind != JsonValueKind.Null
             && (stock.ValueKind != JsonValueKind.Number || !stock.TryGetInt32(out var quantity) || quantity < 0))
             return "الكمية المتاحة يجب أن تكون صفراً أو رقماً صحيحاً موجباً.";
+    }
+    if (resource == "services" && payload.TryGetProperty("startingPrice", out var servicePrice)
+        && servicePrice.ValueKind != JsonValueKind.Null && (!servicePrice.TryGetDecimal(out var serviceAmount) || serviceAmount < 0))
+        return "السعر الابتدائي للخدمة يجب أن يكون صفراً أو قيمة موجبة.";
+    if (resource == "hosting/plans")
+    {
+        foreach (var priceKey in new[] { "monthlyPrice", "annualPrice" })
+            if (!payload.TryGetProperty(priceKey, out var planPrice) || !planPrice.TryGetDecimal(out var planAmount) || planAmount <= 0)
+                return "السعر الشهري والسنوي للباقة يجب أن يكونا أكبر من صفر.";
+    }
+    if (resource is "content/pages" or "content/articles")
+    {
+        var content = ReadString(payload.GetRawText(), "content");
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 50000) return "محتوى الصفحة مطلوب وبحد أقصى 50000 حرف.";
     }
     return null;
 }
