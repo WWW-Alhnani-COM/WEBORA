@@ -237,6 +237,20 @@ app.MapGet("/api/v1/content/articles", async (AppDbContext db) =>
     return Results.Ok(new { data = articles, meta = new { total = articles.Length } });
 });
 
+app.MapGet("/api/v1/content/navigation", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "content/navigation" && !x.Archived)
+        .ToListAsync();
+    var links = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadString(x.Payload, "placement"))
+        .ThenBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue)
+        .Select(ToRecord)
+        .ToArray();
+    return Results.Ok(new { data = links, meta = new { total = links.Length } });
+});
+
+
 
 
 // Product images are stored in PostgreSQL's existing Records JSONB table.
