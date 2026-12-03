@@ -60,7 +60,7 @@ export function AccountPage() {
       .catch(() => { if (active) setProfileError(t('تعذر تحميل الملف الشخصي.','Could not load your profile.')) })
       .finally(() => { if (active) setProfileLoading(false) })
     return () => { active = false }
-  }, [page, signedIn, accountTab, t])
+  }, [page, signedIn, accountTab])
 
   if (page !== 'account') return null
 
