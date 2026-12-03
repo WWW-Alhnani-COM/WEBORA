@@ -1,3 +1,14 @@
+# Unreleased — Customer subscriptions and invoices
+
+- Added authenticated customer subscription and invoice listing endpoints scoped to the signed-in customer ID.
+- Added admin CRUD fields and validation for subscription lifecycle, billing cycle, plan, price, and invoice number/amount/status.
+- Added customer account panels for subscriptions and invoices.
+- Existing records are shared between the admin workspace and the customer portal.
+
+### Validation and deployment
+
+- Render build and live record visibility verification are pending.
+- Subscription activation from a successful online payment and automatic invoice issuance remain dependent on payment gateway/webhook integration.
 # Unreleased — Storefront marketing content CMS
 
 - Seeded the existing homepage, services-page, and hosting-page marketing copy into PostgreSQL CMS records.
