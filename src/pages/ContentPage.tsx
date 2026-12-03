@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
 import { api, apiPaths } from '../lib/api'
 
 type LegalSection = { title: string; body: string[] }
+type CmsPage = { title: string; titleEn: string; description?: string; descriptionEn?: string; content?: string }
+type CmsArticle = { id: string; title: string; titleEn: string; excerpt?: string; excerptEn?: string; category?: string; categoryEn?: string; target?: string }
 
 const legalCopy: Record<'privacy' | 'terms' | 'licenses' | 'refunds', { ar: LegalSection[]; en: LegalSection[] }> = {
   privacy: {
@@ -81,25 +83,43 @@ const pageTitles: Record<string, [string, string]> = {
   notFound: ['الصفحة غير موجودة', 'Page not found'],
 }
 
-const faqs: Array<[string, string, string, string]> = [
-  ['كيف أشتري قالباً؟','How do I purchase a template?','اختر القالب، راجع تفاصيله، أضفه إلى السلة، ثم أكمل بيانات الطلب وانتقل إلى صفحة الدفع.','Choose a template, review its details, add it to your cart, complete your order details, and continue to checkout.'],
-  ['هل يمكن تخصيص القوالب؟','Can templates be customized?','نعم، يمكن تخصيص القالب ضمن نطاق الترخيص ووصف المنتج. ويمكنك طلب تعديلات إضافية عبر خدمات التطوير.','Yes. Templates can be customized within the product description and licence. Additional changes can be requested through our development services.'],
-  ['ما الذي يحدث بعد الدفع؟','What happens after payment?','يتم تأكيد حالة الطلب بعد استلام إشعار موثوق من مزود الدفع، ثم تُتاح تفاصيل الطلب والملفات أو خطوات التنفيذ وفق نوع المنتج.','The order is confirmed after a verified payment-provider notification. Order details, files, or next steps are then made available according to the product type.'],
-  ['كيف أطلب خدمة مخصصة؟','How do I request a custom service?','انتقل إلى صفحة الخدمات، اختر نوع الخدمة، واملأ نموذج طلب عرض السعر مع تفاصيل المشروع.','Visit Services, choose a service, and submit the quote form with your project details.'],
-  ['هل توجد باقات استضافة؟','Do you offer hosting plans?','تتوفر باقات استضافة بمستويات مختلفة. راجع صفحة الاستضافة لمعرفة المزايا والأسعار الحالية.','Hosting plans are offered at different levels. See the Hosting page for current features and prices.'],
-  ['كيف أتواصل مع الدعم؟','How can I contact support?','يمكنك التواصل عبر واتساب أو من خلال قسم الدعم في حساب العميل.','Contact us through WhatsApp or the Support section in your customer account.'],
-  ['هل يمكن استرداد قيمة الطلب؟','Can I request a refund?','تختلف الشروط حسب نوع المنتج أو الخدمة وحالة التسليم. راجع سياسة الاسترداد قبل الشراء.','Conditions depend on the product or service type and delivery status. Review the Refund Policy before purchasing.'],
-]
-
 export function ContentPage() {
-  const { page, t, navigate } = useStorefront()
+  const { page, ar, t, navigate } = useStorefront()
+  const [cmsPage, setCmsPage] = useState<CmsPage | null>(null)
+  const [cmsArticles, setCmsArticles] = useState<CmsArticle[]>([])
+  const [cmsLoading, setCmsLoading] = useState(false)
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '' })
   const [contactStatus, setContactStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [contactError, setContactError] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
+    setCmsPage(null)
+    setCmsArticles([])
+    if (page !== 'about' && page !== 'faq' && page !== 'blog') return
+    setCmsLoading(true)
+    const request = page === 'blog'
+      ? api.get<{ data: CmsArticle[] }>('/api/v1/content/articles').then(response => {
+          if (!cancelled) setCmsArticles(response.data.data ?? [])
+        })
+      : api.get<{ data: CmsPage }>(`/api/v1/content/pages/${page}`).then(response => {
+          if (!cancelled) setCmsPage(response.data.data ?? null)
+        })
+    request.catch(() => {
+      if (!cancelled) { setCmsPage(null); setCmsArticles([]) }
+    }).finally(() => { if (!cancelled) setCmsLoading(false) })
+    return () => { cancelled = true }
+  }, [page])
+
+  const parsedContent = (() => {
+    if (!cmsPage?.content) return {} as Record<string, any>
+    try { return JSON.parse(cmsPage.content) as Record<string, any> }
+    catch { return {} as Record<string, any> }
+  })()
+
   if (page === 'home' || page === 'templates' || page === 'services' || page === 'hosting' || page === 'account' || page === 'cart' || page === 'checkout') return null
 
-  const title = pageTitles[page]
+  const title: [string, string] = [cmsPage?.title ?? pageTitles[page][0], cmsPage?.titleEn ?? pageTitles[page][1]]
   const submitContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setContactStatus('loading')
@@ -119,19 +139,17 @@ export function ContentPage() {
       <div className="page-heading">
         <div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
         <h1>{t(title[0], title[1])}</h1>
-        <p>{page === 'notFound' ? t('عذراً، لم نتمكن من العثور على الصفحة التي تبحث عنها. قد يكون الرابط غير صحيح أو أن الصفحة نُقلت.','Sorry, we could not find the page you requested. The link may be incorrect or the page may have moved.') : page === 'about' ? t('نبني تجارب رقمية عملية تساعد الأفراد والمنشآت على تقديم أعمالهم وخدماتهم بثقة.','We build practical digital experiences that help people and businesses present their work and services with confidence.') : page === 'contact' ? t('يسعدنا استقبال استفساراتك ومناقشة مشروعك والإجابة عن أسئلتك.','Contact us with questions, project ideas, or requests for assistance.') : page === 'faq' ? t('إجابات واضحة حول القوالب والخدمات والطلبات والاستضافة.','Clear answers about templates, services, orders, and hosting.') : page === 'blog' ? t('مقالات وإرشادات حول بناء الحضور الرقمي وتطوير الأعمال.','Articles and practical guidance on digital presence and business development.') : t('يرجى قراءة التفاصيل التالية قبل استخدام خدمات ويبورا أو طلب منتجاتها.','Please review the following information before using WEBORA services or ordering products.')}</p>
+        <p>{cmsPage ? (ar ? cmsPage.description ?? '' : cmsPage.descriptionEn ?? cmsPage.description ?? '') : page === 'notFound' ? t('عذراً، لم نتمكن من العثور على الصفحة التي تبحث عنها. قد يكون الرابط غير صحيح أو أن الصفحة نُقلت.','Sorry, we could not find the page you requested. The link may be incorrect or the page may have moved.') : page === 'contact' ? t('يسعدنا استقبال استفساراتك ومناقشة مشروعك والإجابة عن أسئلتك.','Contact us with questions, project ideas, or requests for assistance.') : t('يرجى قراءة التفاصيل التالية قبل استخدام خدمات ويبورا أو طلب منتجاتها.','Please review the information on this page.')}</p>
       </div>
 
       {page === 'notFound' && <div className="empty-state content-empty-state"><span className="account-empty-icon">404</span><h2>{t('هذه الصفحة غير متاحة','This page is unavailable')}</h2><p>{t('يمكنك العودة إلى الصفحة الرئيسية أو استكشاف القوالب والخدمات.','Return to the homepage or explore templates and services.')}</p><div className="not-found-actions"><button className="button button-dark" onClick={() => navigate('home')}>{t('العودة للرئيسية','Back to home')}</button><button className="button button-light" onClick={() => navigate('templates')}>{t('تصفح القوالب','Browse templates')}</button></div></div>}
 
       {page === 'about' && <div className="content-stack">
-        <article className="static-content-panel"><span className="product-category">WEBORA / OUR PURPOSE</span><h2>{t('من الفكرة إلى تجربة رقمية متكاملة','From an idea to a complete digital experience')}</h2><p>{t('تجمع ويبورا بين القوالب الرقمية الجاهزة وخدمات التطوير المخصصة والاستضافة في مكان واحد. نركز على وضوح التجربة وسهولة الاستخدام وبناء حلول قابلة للتوسع وفق احتياج المشروع.','WEBORA brings ready-made digital templates, custom development, and hosting together. We focus on clear experiences, usability, and solutions that can grow with each project.')}</p></article>
-        <div className="content-feature-grid">
-          <article className="content-feature"><span>01</span><h3>{t('تصميم عملي','Practical design')}</h3><p>{t('واجهات مرتبة ومتجاوبة تساعد الزائر على الوصول إلى ما يحتاجه.','Organized, responsive interfaces that help visitors find what they need.')}</p></article>
-          <article className="content-feature"><span>02</span><h3>{t('تطوير مرن','Flexible development')}</h3><p>{t('حلول مخصصة قابلة للتطوير والتكامل مع الأنظمة المناسبة.','Custom solutions designed to evolve and integrate with the right systems.')}</p></article>
-          <article className="content-feature"><span>03</span><h3>{t('دعم مستمر','Ongoing support')}</h3><p>{t('مساحة للتواصل والمتابعة وتطوير الخدمات مع نمو المشروع.','A channel for communication, follow-up, and service improvements as projects grow.')}</p></article>
-        </div>
-        <div className="content-cta"><div><h2>{t('هل لديك مشروع في ذهنك؟','Have a project in mind?')}</h2><p>{t('شاركنا فكرتك وسنساعدك في تحديد نقطة البداية.','Tell us about it and we will help you define a starting point.')}</p></div><button className="button button-dark" onClick={() => navigate('services')}>{t('استكشف خدماتنا','Explore services')} ↗</button></div>
+        {cmsLoading ? <div className="ad-empty">جارٍ تحميل المحتوى…</div> : cmsPage ? <>
+          <article className="static-content-panel"><span className="product-category">{parsedContent.eyebrow || 'WEBORA'}</span><h2>{ar ? parsedContent.heading : parsedContent.headingEn}</h2><p>{ar ? parsedContent.body : parsedContent.bodyEn}</p></article>
+          <div className="content-feature-grid">{(parsedContent.features ?? []).map((feature: any, index: number) => <article className="content-feature" key={index}><span>{String(index + 1).padStart(2, '0')}</span><h3>{ar ? feature.title : feature.titleEn}</h3><p>{ar ? feature.body : feature.bodyEn}</p></article>)}</div>
+          <div className="content-cta"><div><h2>{ar ? parsedContent.ctaHeading : parsedContent.ctaHeadingEn}</h2><p>{ar ? parsedContent.ctaBody : parsedContent.ctaBodyEn}</p></div><button className="button button-dark" onClick={() => navigate('services')}>{t('استكشف خدماتنا','Explore services')} ↗</button></div>
+        </> : <div className="empty-state">تعذر تحميل محتوى الصفحة من قاعدة البيانات.</div>}
       </div>}
 
       {page === 'contact' && <div className="contact-layout">
@@ -139,12 +157,11 @@ export function ContentPage() {
         {contactStatus === 'success' ? <div className="success-panel" role="status"><span className="account-empty-icon">✓</span><h2>{t('تم استلام رسالتك','Your message has been received')}</h2><p>{t('شكراً لتواصلك مع ويبورا.','Thank you for contacting WEBORA.')}</p><button className="button button-light" onClick={() => setContactStatus('idle')}>{t('إرسال رسالة أخرى','Send another message')}</button></div> : <form className="quote-form contact-form" onSubmit={submitContact}><h2>{t('أرسل لنا رسالة','Send us a message')}</h2><label>{t('الاسم','Name')}<input required minLength={2} value={contact.name} onChange={event => setContact(current => ({...current,name:event.target.value}))} /></label><label>{t('البريد الإلكتروني','Email')}<input type="email" required value={contact.email} onChange={event => setContact(current => ({...current,email:event.target.value}))} /></label><label className="wide-field">{t('الموضوع','Subject')}<input required value={contact.subject} onChange={event => setContact(current => ({...current,subject:event.target.value}))} /></label><label className="wide-field">{t('رسالتك','Your message')}<textarea rows={5} required minLength={10} value={contact.message} onChange={event => setContact(current => ({...current,message:event.target.value}))} /></label>{contactStatus === 'error' && <p className="form-feedback form-feedback-error wide-field" role="alert">{contactError}</p>}<button className="button button-dark wide-field" disabled={contactStatus === 'loading'}>{contactStatus === 'loading' ? t('جارٍ الإرسال…','Sending…') : t('إرسال الرسالة','Send message')} ↗</button></form>}
       </div>}
 
-      {page === 'faq' && <div className="static-content-panel faq-list">{faqs.map((faq, index) => <details className="static-faq-item" key={faq[0]} open={index === 0}><summary>{t(faq[0],faq[1])}</summary><p>{t(faq[2],faq[3])}</p></details>)}</div>}
+      {page === 'faq' && <div className="static-content-panel faq-list">{cmsLoading ? <div className="ad-empty">جارٍ تحميل الأسئلة…</div> : (parsedContent.faqs ?? []).map((faq: any, index: number) => <details className="static-faq-item" key={faq.question} open={index === 0}><summary>{ar ? faq.question : faq.questionEn}</summary><p>{ar ? faq.answer : faq.answerEn}</p></details>)}{!cmsLoading && !parsedContent.faqs?.length && <div className="empty-state">لا توجد أسئلة منشورة حالياً.</div>}</div>}
 
       {page === 'blog' && <div className="blog-grid">
-        <article className="blog-card"><span className="product-category">{t('دليل الأعمال','BUSINESS GUIDE')}</span><h2>{t('كيف تختار الموقع المناسب لنشاطك التجاري؟','How to choose the right website for your business')}</h2><p>{t('ابدأ بتحديد هدف الموقع والجمهور والوظائف الأساسية، ثم اختر بنية واضحة وتجربة استخدام تناسب عملاءك.','Start with your website goal, audience, and essential features, then choose a clear structure and user experience for your customers.')}</p><button className="text-link" onClick={() => navigate('services')}>{t('اطلب استشارة لمشروعك','Discuss your project')} ↗</button></article>
-        <article className="blog-card"><span className="product-category">{t('القوالب الرقمية','DIGITAL TEMPLATES')}</span><h2>{t('القالب الجاهز أم التطوير المخصص؟','Ready-made template or custom development?')}</h2><p>{t('القالب نقطة انطلاق سريعة عندما تكون احتياجاتك واضحة، أما التطوير المخصص فيناسب المتطلبات الفريدة والتكاملات وسير العمل الخاص.','A template is a fast starting point when your needs are clear. Custom development is better for unique requirements, integrations, and specialized workflows.')}</p><button className="text-link" onClick={() => navigate('templates')}>{t('استكشف القوالب','Explore templates')} ↗</button></article>
-        <article className="blog-card"><span className="product-category">{t('الاستضافة والأمان','HOSTING & SECURITY')}</span><h2>{t('أساسيات تجهيز موقعك للإطلاق','Preparing your website for launch')}</h2><p>{t('راجع سرعة الصفحات، توافق الهاتف، شهادة HTTPS، النسخ الاحتياطية، ونماذج التواصل قبل إطلاق موقعك للجمهور.','Review page speed, mobile usability, HTTPS, backups, and contact forms before launching your website.')}</p><button className="text-link" onClick={() => navigate('hosting')}>{t('تعرف على باقات الاستضافة','View hosting plans')} ↗</button></article>
+        {cmsLoading ? <div className="ad-empty">جارٍ تحميل المقالات…</div> : cmsArticles.map(article => <article className="blog-card" key={article.id}><span className="product-category">{ar ? article.category : article.categoryEn}</span><h2>{ar ? article.title : article.titleEn}</h2><p>{ar ? article.excerpt : article.excerptEn}</p><button className="text-link" onClick={() => navigate((article.target || 'services') as Parameters<typeof navigate>[0])}>{t('اكتشف المزيد','Explore more')} ↗</button></article>)}
+        {!cmsLoading && cmsArticles.length === 0 && <div className="empty-state">لا توجد مقالات منشورة حالياً.</div>}
       </div>}
 
       {(page === 'privacy' || page === 'terms' || page === 'licenses' || page === 'refunds') && <div className="legal-document">
