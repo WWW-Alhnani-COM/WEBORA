@@ -1,0 +1,8 @@
+.customer-billing-list{display:grid;gap:10px}
+.customer-billing-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 16px;border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--surface,#fff)}
+.customer-billing-row>div{display:grid;gap:6px;min-width:0}
+.customer-billing-row>div:last-child{text-align:end}
+.customer-billing-row strong{overflow-wrap:anywhere}
+.customer-billing-row small{color:var(--muted,#6b7280);font-size:12px}
+.customer-billing-row b{font-size:12px;padding:5px 9px;border-radius:999px;background:var(--surface-muted,#f3f4f6);justify-self:end}
+@media(max-width:640px){.customer-billing-row{align-items:flex-start;flex-direction:column}.customer-billing-row>div:last-child{text-align:start}.customer-billing-row b{justify-self:start}}

@@ -3,6 +3,7 @@ import { useStorefront } from '../state/StorefrontContext'
 import { api, apiPaths, ApiError } from '../lib/api'
 import { CustomerOrdersPanel } from '../components/account/CustomerOrdersPanel'
 import { CustomerSupportPanel } from '../components/account/CustomerSupportPanel'
+import { CustomerBillingPanel } from '../components/account/CustomerBillingPanel'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 type AuthForm = { name: string; email: string; password: string; confirmPassword: string }
@@ -31,6 +32,7 @@ export function AccountPage() {
     { id: 'orders', ar: 'طلباتي', en: 'Orders', icon: '▤' },
     { id: 'downloads', ar: 'التنزيلات', en: 'Downloads', icon: '↓' },
     { id: 'subscriptions', ar: 'الاشتراكات', en: 'Subscriptions', icon: '◷' },
+    { id: 'invoices', ar: 'الفواتير', en: 'Invoices', icon: '▣' },
     { id: 'support', ar: 'الدعم والمساعدة', en: 'Support', icon: '?' },
   ] as const
 
@@ -180,7 +182,7 @@ export function AccountPage() {
             </div> : accountTab === 'overview' ? <>
               <div className="account-stat-grid"><article><span className="account-stat-icon">▤</span><strong>{customerOrderCount === null ? '—' : customerOrderCount}</strong><span>{t('إجمالي الطلبات','Total orders')}</span></article><article><span className="account-stat-icon">↓</span><strong>—</strong><span>{t('التنزيلات','Downloads')}</span></article><article><span className="account-stat-icon">◷</span><strong>—</strong><span>{t('الاشتراكات النشطة','Active subscriptions')}</span></article></div>
               <CustomerOrdersPanel compact ar={ar} t={t} money={amount => money(amount)} onViewAll={() => setAccountTab('orders')} onCountChange={setCustomerOrderCount} />
-            </> : accountTab === 'support' ? <CustomerSupportPanel ar={ar} t={t} /> : accountTab === 'orders' ? <CustomerOrdersPanel ar={ar} t={t} money={amount => money(amount)} /> : <div className="account-content-card"><div className="account-card-heading"><div><h3>{tabs.find(tab => tab.id === accountTab)?.[ar ? 'ar' : 'en']}</h3><p>{accountTab === 'downloads' ? t('ملفاتك ومنتجاتك الرقمية.','Your files and digital products.') : t('إدارة خططك وخدماتك المستمرة.','Manage your ongoing plans and services.')}</p></div></div><div className="account-empty"><span className="account-empty-icon">{accountTab === 'downloads' ? '↓' : '◷'}</span><h3>{accountTab === 'downloads' ? t('لا توجد تنزيلات متاحة','No downloads available') : t('لا توجد اشتراكات نشطة','No active subscriptions')}</h3><p>{t('ستظهر العناصر المرتبطة بحسابك في هذا القسم.','Items associated with your account will appear here.')}</p></div></div>}
+            </> : accountTab === 'support' ? <CustomerSupportPanel ar={ar} t={t} /> : accountTab === 'orders' ? <CustomerOrdersPanel ar={ar} t={t} money={amount => money(amount)} /> : accountTab === 'subscriptions' ? <CustomerBillingPanel mode="subscriptions" ar={ar} t={t} money={amount => money(amount)} /> : accountTab === 'invoices' ? <CustomerBillingPanel mode="invoices" ar={ar} t={t} money={amount => money(amount)} /> : <div className="account-content-card"><div className="account-card-heading"><div><h3>{tabs.find(tab => tab.id === accountTab)?.[ar ? 'ar' : 'en']}</h3><p>{accountTab === 'downloads' ? t('ملفاتك ومنتجاتك الرقمية.','Your files and digital products.') : t('إدارة خططك وخدماتك المستمرة.','Manage your ongoing plans and services.')}</p></div></div><div className="account-empty"><span className="account-empty-icon">{accountTab === 'downloads' ? '↓' : '◷'}</span><h3>{accountTab === 'downloads' ? t('لا توجد تنزيلات متاحة','No downloads available') : t('لا توجد اشتراكات نشطة','No active subscriptions')}</h3><p>{t('ستظهر العناصر المرتبطة بحسابك في هذا القسم.','Items associated with your account will appear here.')}</p></div></div>}
           </div>
         </div>
       )}

@@ -205,3 +205,11 @@ This endpoint records the order only. It does not create a payment session, coll
 ## Storefront marketing CMS records
 
 The public `GET /api/v1/content/pages/{slug}` endpoint also serves the `home`, `services`, and `hosting` page copy. Their structured bilingual content is stored in the `content` JSON string of the corresponding `content/pages` records and can be edited through the Pages section in the admin dashboard.
+
+
+## Customer subscriptions and invoices
+
+- `GET /api/v1/customer/subscriptions` returns subscription records whose `customerId` matches the authenticated customer.
+- `GET /api/v1/customer/invoices` returns invoice records whose `customerId` matches the authenticated customer.
+- Administrators manage these records through `/api/v1/admin/subscriptions` and `/api/v1/admin/invoices`.
+- Payment-provider webhooks are expected to activate paid subscriptions and issue final invoices in the payment integration phase; these endpoints do not themselves collect or confirm payment.

@@ -4,7 +4,7 @@ import type { PageRoute } from '../config/routes'
 
 type Service = { id: string; title: string; en: string; desc: string; enDesc: string; price: string; priceEn: string }
 type HostingPlan = { id: string; name: string; en: string; price: number; annualPrice: number; period: string; enPeriod: string; features: string[]; enFeatures: string[]; featured?: boolean }
-type AccountTab = 'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptions' | 'support'
+type AccountTab = 'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptions' | 'invoices' | 'support'
 
 export interface StorefrontState {
   page: PageRoute

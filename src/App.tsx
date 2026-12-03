@@ -41,7 +41,7 @@ function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [domainName, setDomainName] = useState('')
   const [domainMessage, setDomainMessage] = useState('')
-  const [accountTab, setAccountTab] = useState<'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptions' | 'support'>('overview')
+  const [accountTab, setAccountTab] = useState<'overview' | 'profile' | 'orders' | 'downloads' | 'subscriptions' | 'invoices' | 'support'>('overview')
   const ar = language === 'ar'
   useEffect(() => { writeStoredValue('webora.cart', cart) }, [cart])
   useEffect(() => {
