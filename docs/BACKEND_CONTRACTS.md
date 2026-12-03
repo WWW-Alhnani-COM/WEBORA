@@ -1,6 +1,6 @@
 # WEBORA — Backend Integration Contracts
 
-This document describes the backend integration boundary. The product/category catalog endpoints listed below are implemented in the current ASP.NET Core API; other endpoints remain proposed until explicitly implemented.
+This document describes the WEBORA backend integration boundary. The product/category catalog, published services, hosting plans, CMS pages/articles, navigation, and public store identity endpoints are implemented in the current ASP.NET Core API.
 
 ## General conventions
 
@@ -47,7 +47,7 @@ This document describes the backend integration boundary. The product/category c
 | GET | `/api/v1/catalog/products/:slug` | Published product details by slug (implemented) |
 | GET/POST/PATCH/DELETE | `/api/v1/admin/categories` | Admin category management (implemented through the admin resource API) |
 | GET/POST/PATCH/DELETE | `/api/v1/admin/products` | Admin product management (implemented through the admin resource API) |
-| GET | `/api/v1/services` | Service catalog |
+| GET | `/api/v1/services` | Published services from PostgreSQL (implemented) |
 | POST | `/api/v1/service-requests` | Submit a quote request |
 | POST | `/api/v1/contact-messages` | Submit a public contact message |
 
@@ -66,11 +66,31 @@ Quote request payload: `{ name, email, serviceId, budget?, details }`.
 
 
 
+## Storefront CMS and identity (implemented)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/content/pages/:slug` | Retrieve a published CMS page |
+| GET | `/api/v1/content/articles` | Retrieve published blog articles |
+| GET | `/api/v1/content/navigation` | Retrieve published header/footer links ordered by position |
+| GET | `/api/v1/content/store-settings` | Retrieve the public allowlisted store identity fields |
+
+Admin content resources use the existing authenticated resource API:
+- `/api/v1/admin/services`
+- `/api/v1/admin/hosting/plans`
+- `/api/v1/admin/content/pages`
+- `/api/v1/admin/content/articles`
+- `/api/v1/admin/content/navigation`
+
+Store identity is a singleton resource. Read it with `GET /api/v1/admin/settings/store` and save it with `PUT /api/v1/admin/settings/store`; the public endpoint exposes only storeName, tagline, supportEmail, whatsapp, currency, and locale.
+
+Published records are served only when active/published, not archived, and within any configured publication window. Existing visible services, hosting plans, header/footer navigation, About page, FAQ page, and three current blog cards are migrated once into PostgreSQL on API startup when their corresponding resource is empty. The migration marker prevents re-seeding after administrators intentionally remove records.
+
 ## Hosting and domains
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/v1/hosting/plans` | Available plans |
+| GET | `/api/v1/hosting/plans` | Published hosting plans from PostgreSQL (implemented) |
 | GET | `/api/v1/customer/subscriptions` | Customer subscriptions |
 | POST | `/api/v1/domains/availability` | Registrar-backed domain availability check |
 
