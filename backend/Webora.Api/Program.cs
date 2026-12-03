@@ -1026,11 +1026,37 @@ var writable = new HashSet<string>(["orders", "products", "categories", "service
 foreach (var resource in resources.Keys)
 {
     var route = resource;
-    admin.MapGet("/" + route, async (HttpRequest request, AppDbContext db) =>
+    admin.MapGet("/" + route, async (HttpRequest request, AppDbContext db, UserManager<IdentityUser> users) =>
     {
         var page = Math.Clamp(int.TryParse(request.Query["page"], out var p) ? p : 1, 1, 100000);
         var size = Math.Clamp(int.TryParse(request.Query["pageSize"], out var s) ? s : 20, 1, 100);
         var search = request.Query["search"].ToString();
+        if (string.Equals(route, "customers", StringComparison.OrdinalIgnoreCase))
+        {
+            var customerUsers = (await users.GetUsersInRoleAsync(CustomerAuthRules.CustomerRole))
+                .Where(x => !CustomerAuthRules.IsReservedAdminEmail(x.Email))
+                .ToList();
+            var profiles = await db.Records.AsNoTracking()
+                .Where(x => x.Resource == "customer-profiles" && !x.Archived)
+                .ToListAsync();
+            var rows = customerUsers.Select(customer =>
+            {
+                var profile = profiles.FirstOrDefault(x => string.Equals(ReadString(x.Payload, "customerId"), customer.Id, StringComparison.Ordinal));
+                return (object)new Dictionary<string, object?>
+                {
+                    ["id"] = customer.Id,
+                    ["name"] = profile is null ? customer.UserName : ReadString(profile.Payload, "name"),
+                    ["email"] = customer.Email,
+                    ["phone"] = profile is null ? "" : ReadString(profile.Payload, "phone"),
+                    ["country"] = profile is null ? "" : ReadString(profile.Payload, "country"),
+                    ["emailConfirmed"] = customer.EmailConfirmed,
+                    ["lockedOut"] = customer.LockoutEnd.HasValue && customer.LockoutEnd.Value > DateTimeOffset.UtcNow
+                };
+            }).ToList();
+            if (!string.IsNullOrWhiteSpace(search))
+                rows = rows.Where(row => row.ToString()!.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+            return Results.Ok(new { data = rows.Skip((page - 1) * size).Take(size).ToArray(), meta = new { page, pageSize = size, total = rows.Count } });
+        }
         var query = db.Records.AsNoTracking().Where(x => x.Resource == route && !x.Archived);
         var records = await query.ToListAsync();
         var all = string.Equals(route, "content/banners", StringComparison.OrdinalIgnoreCase)
