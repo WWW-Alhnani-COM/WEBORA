@@ -1,3 +1,9 @@
+# Unreleased — Consistent template card image frame
+
+- Restored a fixed preview height for image-backed template cards so all cards retain consistent dimensions.
+- Displayed uploaded images centered with `object-fit: contain` to keep the complete image visible without cropping or distortion.
+- Kept the image element full-width within the preview frame and retained the existing mobile preview height.
+
 # Unreleased — Full-width responsive template images
 
 - Made template card images span the full preview width with no internal side padding.
