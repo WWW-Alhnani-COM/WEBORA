@@ -1257,7 +1257,7 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         var label = ReadString(payload.GetRawText(), "label");
         var href = ReadString(payload.GetRawText(), "href");
         if (string.IsNullOrWhiteSpace(label) || label.Length > 80) return "اسم رابط التنقل مطلوب وبحد أقصى 80 حرفاً.";
-        if (string.IsNullOrWhiteSpace(href) || href.Length > 300 || !(href.StartsWith("/", StringComparison.Ordinal) || Uri.TryCreate(href, UriKind.Absolute, out var link) && link.Scheme == Uri.UriSchemeHttps))
+        if (string.IsNullOrWhiteSpace(href) || href.Length > 300 || !href.StartsWith("/", StringComparison.Ordinal))
             return "وجهة رابط التنقل يجب أن تكون مساراً داخلياً أو رابط HTTPS.";
         return null;
     }
