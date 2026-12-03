@@ -1,3 +1,15 @@
+# Unreleased — Private Supabase template file storage
+
+- Added server-side S3-compatible uploads to the private `webora-private-assets` bucket for ZIP/PDF template deliverables.
+- Added administrator upload/list controls to the product editor and customer download links in order details.
+- Added ownership and paid-order checks before issuing 10-minute signed download URLs; public bucket access is not enabled.
+- Added a 50 MiB upload limit, file-signature validation, SHA-256 metadata, and audit logging.
+
+### Configuration and validation
+
+- Requires `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`, and `SUPABASE_S3_SECRET_ACCESS_KEY` on the Render API service.
+- Build and live storage upload/download verification are pending.
+
 # Unreleased — Encrypt persisted authentication keys
 
 - Added a private PFX certificate to the Render service environment and configured ASP.NET Data Protection to encrypt keys before persisting them in PostgreSQL.

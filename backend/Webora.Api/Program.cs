@@ -1159,7 +1159,7 @@ customerApi.MapGet("/orders/{id:guid}/downloads", async (Guid id, ClaimsPrincipa
     }
     if (purchasedSlugs.Count == 0) return Results.Ok(new { data = Array.Empty<object>() });
     var records = await db.Records.AsNoTracking().Where(x => x.Resource == "template-files" && !x.Archived).ToListAsync();
-    var expiresAt = DateTimeOffset.UtcNow.AddMinutes(2);
+    var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
     var data = records.Where(x => purchasedSlugs.Contains(ReadString(x.Payload, "slug") ?? "")).Select(x =>
     {
         var request = new GetPreSignedUrlRequest { BucketName = "webora-private-assets", Key = ReadString(x.Payload, "objectPath")!, Expires = expiresAt.UtcDateTime, Verb = HttpVerb.GET };
@@ -1219,7 +1219,7 @@ admin.MapGet("/products/{productId:guid}/files", async (Guid productId, AppDbCon
     var product = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Id == productId && x.Resource == "products" && !x.Archived);
     if (product is null) return Results.NotFound(new ApiError("PRODUCT_NOT_FOUND", "القالب غير موجود."));
     var records = await db.Records.AsNoTracking().Where(x => x.Resource == "template-files" && !x.Archived).ToListAsync();
-    var data = records.Where(x => string.Equals(ReadString(x.Payload, "productId"), productId.ToString(), StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.CreatedAt).Select(ToRecord).ToArray();
+    var data = records.Where(x => string.Equals(ReadString(x.Payload, "productId"), productId.ToString(), StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.CreatedAt).Select(x => new { id = x.Id, filename = ReadString(x.Payload, "filename"), size = ReadInteger(x.Payload, "size"), uploadedAt = ReadString(x.Payload, "uploadedAt") }).ToArray();
     return Results.Ok(new { data });
 }).RequireAuthorization("Permission:catalog.read");
 
