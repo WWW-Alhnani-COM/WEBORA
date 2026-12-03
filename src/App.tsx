@@ -97,7 +97,7 @@ function App() {
       if (serviceResult.status === 'fulfilled') setServices(Array.isArray(serviceResult.value.data.data) ? serviceResult.value.data.data : [])
       if (hostingResult.status === 'fulfilled') setHostingPlans(Array.isArray(hostingResult.value.data.data) ? hostingResult.value.data.data : [])
       if (navigationResult.status === 'fulfilled') setNavigation(Array.isArray(navigationResult.value.data.data) ? navigationResult.value.data.data : [])
-      if (settingsResult.status === 'fulfilled' && settingsResult.value.data.data) setStoreSettings(current => ({...current,...settingsResult.value.data.data}))
+      if (settingsResult.status === 'fulfilled' && settingsResult.value.data.data) { const settings = settingsResult.value.data.data; setStoreSettings(current => ({...current,...settings})); if (settings.locale) setLanguage(settings.locale) }
     })
     return () => { cancelled = true }
   }, [])
