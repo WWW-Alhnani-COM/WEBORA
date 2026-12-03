@@ -28,6 +28,10 @@ export function ServicesPage() {
 
   if (page !== 'services') return null
 
+  const localizedBenefits = ar ? copy.benefitsAr : copy.benefitsEn
+  const benefits = Array.isArray(localizedBenefits) ? localizedBenefits : []
+  const localizedBudgets = ar ? copy.budgetOptionsAr : copy.budgetOptionsEn
+  const budgetOptions = Array.isArray(localizedBudgets) ? localizedBudgets : []
   const update = (field: keyof QuoteForm, value: string) => setForm(current => ({ ...current, [field]: value }))
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -75,7 +79,7 @@ export function ServicesPage() {
           <div className="eyebrow"><span />{(ar ? copy.quoteEyebrow : copy.quoteEyebrowEn) ?? ''}</div>
           <h2>{(ar ? copy.quoteHeading : copy.quoteHeadingEn) ?? ''}</h2>
           <p>{(ar ? copy.quoteDescription : copy.quoteDescriptionEn) ?? ''}</p>
-          <div className="quote-contact-points"><span>✓ {(Array.isArray(ar ? copy.benefitsAr : copy.benefitsEn) ? (ar ? copy.benefitsAr : copy.benefitsEn as string[])[0] : '')}</span><span>✓ {(Array.isArray(ar ? copy.benefitsAr : copy.benefitsEn) ? (ar ? copy.benefitsAr : copy.benefitsEn as string[])[1] : '')}</span><span>✓ {(Array.isArray(ar ? copy.benefitsAr : copy.benefitsEn) ? (ar ? copy.benefitsAr : copy.benefitsEn as string[])[2] : '')}</span></div>
+          <div className="quote-contact-points"><span>✓ {benefits[0] ?? ''}</span><span>✓ {benefits[1] ?? ''}</span><span>✓ {benefits[2] ?? ''}</span></div>
         </div>
         {status === 'success' ? (
           <div className="success-panel" role="status">
@@ -89,7 +93,7 @@ export function ServicesPage() {
             <label>{t('الاسم','Name')}<input required minLength={2} value={form.name} onChange={event => update('name', event.target.value)} placeholder={t('اسمك الكامل','Your full name')} autoComplete="name" /></label>
             <label>{t('البريد الإلكتروني','Email')}<input type="email" required value={form.email} onChange={event => update('email', event.target.value)} placeholder="name@example.com" autoComplete="email" /></label>
             <label>{t('نوع الخدمة','Service')}<select required value={form.serviceId} onChange={event => update('serviceId', event.target.value)}><option value="" disabled>{t('اختر الخدمة','Choose a service')}</option>{services.map(service => <option key={service.id} value={service.id}>{ar ? service.title : service.en}</option>)}</select></label>
-            <label>{t('ميزانيتك التقريبية (ر.س)','Approximate budget (SAR)')}<select value={form.budget} onChange={event => update('budget', event.target.value)}><option value="">{t('اختر الميزانية','Select a budget')}</option>{(Array.isArray(ar ? copy.budgetOptionsAr : copy.budgetOptionsEn) ? (ar ? copy.budgetOptionsAr : copy.budgetOptionsEn as string[]) : []).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label>{t('ميزانيتك التقريبية (ر.س)','Approximate budget (SAR)')}<select value={form.budget} onChange={event => update('budget', event.target.value)}><option value="">{t('اختر الميزانية','Select a budget')}</option>{budgetOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
             <label className="wide-field">{t('تفاصيل المشروع','Project details')}<textarea required minLength={15} rows={4} value={form.details} onChange={event => update('details', event.target.value)} placeholder={t('اكتب وصفاً مختصراً لما تحتاجه...','Briefly describe what you need...')} /></label>
             {status === 'error' && <div className="form-feedback form-feedback-error wide-field" role="alert">{error}</div>}
             <button className="button button-dark wide-field" type="submit" disabled={status === 'loading'}>
