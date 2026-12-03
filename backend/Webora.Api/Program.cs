@@ -955,7 +955,7 @@ var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCas
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
     ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
-var writable = new HashSet<string>(["products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
+var writable = new HashSet<string>(["orders", "products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
@@ -995,7 +995,10 @@ foreach (var resource in resources.Keys)
             if (payload.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("VALIDATION_ERROR", "يجب إرسال كائن JSON."));
             var validationError = await ValidateCatalogPayload(db, route, payload, id);
             if (validationError is not null) return Results.BadRequest(new ApiError("VALIDATION_ERROR", validationError));
-            record.Payload = payload.GetRawText(); record.UpdatedAt = DateTimeOffset.UtcNow;
+            var mergedPayload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(record.Payload) ?? new();
+            foreach (var property in payload.EnumerateObject())
+                mergedPayload[property.Name] = property.Value.Clone();
+            record.Payload = JsonSerializer.Serialize(mergedPayload); record.UpdatedAt = DateTimeOffset.UtcNow;
             db.AuditLogs.Add(Audit(actor, "update", route, id.ToString()));
             await db.SaveChangesAsync();
             return Results.Ok(new { data = ToRecord(record) });
@@ -1376,6 +1379,23 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource == "orders")
+    {
+        var orderStatus = ReadString(payload.GetRawText(), "status");
+        var paymentStatus = ReadString(payload.GetRawText(), "paymentStatus");
+        var fulfillmentStatus = ReadString(payload.GetRawText(), "fulfillmentStatus");
+        var allowedOrderStatuses = new HashSet<string>(["pending_payment", "confirmed", "processing", "completed", "cancelled", "refunded"], StringComparer.OrdinalIgnoreCase);
+        var allowedPaymentStatuses = new HashSet<string>(["not_started", "pending", "paid", "failed", "refunded"], StringComparer.OrdinalIgnoreCase);
+        var allowedFulfillmentStatuses = new HashSet<string>(["unfulfilled", "processing", "fulfilled", "cancelled"], StringComparer.OrdinalIgnoreCase);
+        if (orderStatus is not null && !allowedOrderStatuses.Contains(orderStatus))
+            return "حالة الطلب غير صالحة.";
+        if (paymentStatus is not null && !allowedPaymentStatuses.Contains(paymentStatus))
+            return "حالة الدفع غير صالحة.";
+        if (fulfillmentStatus is not null && !allowedFulfillmentStatuses.Contains(fulfillmentStatus))
+            return "حالة تنفيذ الطلب غير صالحة.";
         return null;
     }
 
