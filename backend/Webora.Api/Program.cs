@@ -1,4 +1,8 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http.Features;
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
 using Microsoft.AspNetCore.DataProtection;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
@@ -10,6 +14,8 @@ using Microsoft.EntityFrameworkCore;
 using Webora.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 55L * 1024 * 1024);
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 55L * 1024 * 1024);
 var connection = builder.Configuration.GetConnectionString("Default") ?? builder.Configuration["DATABASE_URL"];
 if (string.IsNullOrWhiteSpace(connection))
     throw new InvalidOperationException("DATABASE_URL or ConnectionStrings__Default must be configured.");
@@ -21,6 +27,22 @@ if (connection.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) || 
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
+builder.Services.AddSingleton<IAmazonS3>(_ =>
+{
+    var endpoint = builder.Configuration["SUPABASE_S3_ENDPOINT"];
+    var region = builder.Configuration["SUPABASE_S3_REGION"];
+    var accessKey = builder.Configuration["SUPABASE_S3_ACCESS_KEY_ID"];
+    var secretKey = builder.Configuration["SUPABASE_S3_SECRET_ACCESS_KEY"];
+    if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(region)
+        || string.IsNullOrWhiteSpace(accessKey) || string.IsNullOrWhiteSpace(secretKey))
+        throw new InvalidOperationException("Supabase S3 storage configuration is incomplete.");
+    return new AmazonS3Client(new BasicAWSCredentials(accessKey, secretKey), new AmazonS3Config
+    {
+        ServiceURL = endpoint,
+        ForcePathStyle = true,
+        AuthenticationRegion = region
+    });
+});
 var dataProtectionCertificateBase64 = builder.Configuration["DATA_PROTECTION_CERTIFICATE_BASE64"];
 var dataProtectionCertificatePassword = builder.Configuration["DATA_PROTECTION_CERTIFICATE_PASSWORD"];
 if (string.IsNullOrWhiteSpace(dataProtectionCertificateBase64) || string.IsNullOrWhiteSpace(dataProtectionCertificatePassword))
@@ -1115,6 +1137,38 @@ customerApi.MapGet("/orders", async (ClaimsPrincipal principal, UserManager<Iden
         .Select(x => ToCustomerOrder(x)).ToArray();
     return Results.Ok(new { data = owned, meta = new { total = owned.Length } });
 });
+customerApi.MapGet("/orders/{id:guid}/downloads", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db, IAmazonS3 s3) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var order = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Resource == "orders" && !x.Archived);
+    if (order is null || !IsOwnedByCustomer(order.Payload, user.Id, user.Email))
+        return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
+    if (!string.Equals(ReadString(order.Payload, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
+        return Results.Json(new ApiError("PAYMENT_REQUIRED", "تتوفر التنزيلات بعد تأكيد دفع الطلب."), statusCode: StatusCodes.Status403Forbidden);
+    var purchasedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    using (var json = JsonDocument.Parse(order.Payload))
+    {
+        if (json.RootElement.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+            foreach (var item in items.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("kind", out var kind) && kind.GetString() == "template"
+                    && item.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(slug.GetString()))
+                    purchasedSlugs.Add(slug.GetString()!);
+    }
+    if (purchasedSlugs.Count == 0) return Results.Ok(new { data = Array.Empty<object>() });
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "template-files" && !x.Archived).ToListAsync();
+    var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+    var data = records.Where(x => purchasedSlugs.Contains(ReadString(x.Payload, "slug") ?? "")).Select(x =>
+    {
+        var request = new GetPreSignedUrlRequest { BucketName = "webora-private-assets", Key = ReadString(x.Payload, "objectPath")!, Expires = expiresAt.UtcDateTime, Verb = HttpVerb.GET };
+        request.ResponseHeaderOverrides.ContentDisposition = $"attachment; filename*=UTF-8''{Uri.EscapeDataString(ReadString(x.Payload, "filename") ?? "download")}";
+        return new { id = x.Id, filename = ReadString(x.Payload, "filename"), size = ReadInteger(x.Payload, "size"), url = s3.GetPreSignedURL(request), expiresAt };
+    }).ToArray();
+    return Results.Ok(new { data });
+});
+
 customerApi.MapGet("/orders/{id:guid}", async (Guid id, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
 {
     var user = await users.GetUserAsync(principal);
@@ -1160,6 +1214,60 @@ admin.MapPost("/auth/logout", async (SignInManager<IdentityUser> signIn) =>
     await signIn.SignOutAsync();
     return Results.NoContent();
 });
+
+admin.MapGet("/products/{productId:guid}/files", async (Guid productId, AppDbContext db) =>
+{
+    var product = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Id == productId && x.Resource == "products" && !x.Archived);
+    if (product is null) return Results.NotFound(new ApiError("PRODUCT_NOT_FOUND", "القالب غير موجود."));
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "template-files" && !x.Archived).ToListAsync();
+    var data = records.Where(x => string.Equals(ReadString(x.Payload, "productId"), productId.ToString(), StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.CreatedAt).Select(x => new { id = x.Id, filename = ReadString(x.Payload, "filename"), size = ReadInteger(x.Payload, "size"), uploadedAt = ReadString(x.Payload, "uploadedAt") }).ToArray();
+    return Results.Ok(new { data });
+}).RequireAuthorization("Permission:catalog.read");
+
+admin.MapPost("/products/{productId:guid}/files", async (Guid productId, HttpRequest request, ClaimsPrincipal actor, AppDbContext db, IAmazonS3 s3, ILogger<Program> logger) =>
+{
+    if (!request.HasFormContentType) return Results.BadRequest(new ApiError("INVALID_UPLOAD", "يجب إرسال الملف بصيغة multipart/form-data."));
+    var form = await request.ReadFormAsync();
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0) return Results.BadRequest(new ApiError("FILE_REQUIRED", "اختر ملف ZIP أو PDF أولاً."));
+    const long maxBytes = 50L * 1024 * 1024;
+    if (file.Length > maxBytes) return Results.BadRequest(new ApiError("FILE_TOO_LARGE", "الحد الأقصى لحجم الملف 50 ميجابايت."));
+    var product = await db.Records.FirstOrDefaultAsync(x => x.Id == productId && x.Resource == "products" && !x.Archived);
+    if (product is null) return Results.NotFound(new ApiError("PRODUCT_NOT_FOUND", "القالب غير موجود."));
+    var slug = ReadString(product.Payload, "slug");
+    if (string.IsNullOrWhiteSpace(slug)) return Results.BadRequest(new ApiError("INVALID_PRODUCT", "يجب حفظ رابط القالب المختصر قبل رفع ملفاته."));
+    await using var source = file.OpenReadStream();
+    using var memory = new MemoryStream();
+    await source.CopyToAsync(memory, request.HttpContext.RequestAborted);
+    var bytes = memory.ToArray();
+    var isPdf = bytes.Length >= 5 && Encoding.ASCII.GetString(bytes, 0, 5) == "%PDF-";
+    var isZip = bytes.Length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && ((bytes[2] == 0x03 && bytes[3] == 0x04) || (bytes[2] == 0x05 && bytes[3] == 0x06) || (bytes[2] == 0x07 && bytes[3] == 0x08));
+    if (!isPdf && !isZip) return Results.BadRequest(new ApiError("INVALID_FILE_CONTENT", "محتوى الملف لا يطابق ملف PDF أو ZIP صالحاً."));
+    var extension = isPdf ? ".pdf" : ".zip";
+    var contentType = isPdf ? "application/pdf" : "application/zip";
+    var stem = Path.GetFileNameWithoutExtension(Path.GetFileName(file.FileName ?? ""));
+    var safeStem = new string((stem ?? "download").Where(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' || ch == '.').Take(80).ToArray()).Trim('.');
+    if (string.IsNullOrWhiteSpace(safeStem)) safeStem = "download";
+    var filename = safeStem + extension;
+    var objectPath = $"templates/{productId:D}/{Guid.NewGuid():N}/{filename}";
+    const string bucket = "webora-private-assets";
+    try
+    {
+        await using var uploadStream = new MemoryStream(bytes, writable: false);
+        await s3.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = objectPath, InputStream = uploadStream, ContentType = contentType }, request.HttpContext.RequestAborted);
+        var metadata = new ResourceRecord { Resource = "template-files", Payload = JsonSerializer.Serialize(new { productId = productId.ToString(), slug, productName = ReadString(product.Payload, "name"), objectPath, filename, contentType, size = bytes.LongLength, sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), uploadedAt = DateTimeOffset.UtcNow }) };
+        db.Records.Add(metadata);
+        db.AuditLogs.Add(Audit(actor, "upload", "template-files", metadata.Id.ToString()));
+        await db.SaveChangesAsync(request.HttpContext.RequestAborted);
+        return Results.Created($"/api/v1/admin/products/{productId}/files/{metadata.Id}", new { data = ToRecord(metadata) });
+    }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "WEBORA template file upload failed for product {ProductId}.", productId);
+        try { await s3.DeleteObjectAsync(bucket, objectPath, CancellationToken.None); } catch { }
+        return Results.Problem("تعذر رفع الملف إلى التخزين الخاص حالياً.", statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).RequireAuthorization("Permission:catalog.write");
 
 admin.MapPost("/support-tickets/{id:guid}/messages", async (Guid id, JsonElement input, ClaimsPrincipal actor, AppDbContext db) =>
 {
