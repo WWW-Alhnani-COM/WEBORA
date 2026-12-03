@@ -3,7 +3,7 @@ import { api, getApiBaseUrl } from '../lib/api'
 import './admin.css'
 
 type Row = Record<string, unknown> & { id?: string | number }
-type Section = 'overview'|'orders'|'products'|'categories'|'services'|'quotes'|'customers'|'subscriptions'|'invoices'|'support'|'pages'|'articles'|'promotions'|'payments'|'hostingPlans'|'domains'|'banners'|'navigation'|'roles'|'reports'|'notifications'|'audit'|'storeSettings'|'settings'
+type Section = 'overview'|'orders'|'products'|'categories'|'services'|'quotes'|'contactMessages'|'customers'|'subscriptions'|'invoices'|'support'|'pages'|'articles'|'promotions'|'payments'|'hostingPlans'|'domains'|'banners'|'navigation'|'roles'|'reports'|'notifications'|'audit'|'storeSettings'|'settings'
 type Field = {key:string;label:string;type?:'number'|'textarea'|'select'|'file'|'datetime-local';required?:boolean;options?:{value:string;label:string}[]}
 type Resource = {title:string;path:string;editable?:boolean;fields?:Field[]}
 type Envelope<T> = {data:T;meta?:{total?:number}}
@@ -63,7 +63,9 @@ const resources:Partial<Record<Section,Resource>> = {
  reports:{title:'التقارير',path:'/api/v1/admin/reports/summary'},notifications:{title:'الإشعارات',path:'/api/v1/admin/notifications'},
  audit:{title:'سجل العمليات',path:'/api/v1/admin/audit-logs'},
  storeSettings:{title:'هوية المتجر',path:'/api/v1/admin/settings/store',editable:true,fields:[{key:'storeName',label:'اسم المتجر',required:true},{key:'tagline',label:'الوصف التعريفي'},{key:'supportEmail',label:'بريد الدعم'},{key:'whatsapp',label:'رقم واتساب'},{key:'currency',label:'العملة'},{key:'locale',label:'اللغة الافتراضية'}]},
- quotes:{title:'طلبات عروض الأسعار',path:'/api/v1/admin/service-requests'},customers:{title:'العملاء',path:'/api/v1/admin/customers'},
+ quotes:{title:'طلبات عروض الأسعار',path:'/api/v1/admin/service-requests',editable:true,fields:[{key:'name',label:'اسم العميل'},{key:'email',label:'البريد الإلكتروني'},{key:'serviceName',label:'الخدمة'},{key:'budget',label:'الميزانية'},{key:'details',label:'تفاصيل الطلب',type:'textarea'},{key:'status',label:'الحالة',type:'select',options:[{value:'new',label:'جديد'},{value:'under_review',label:'قيد المراجعة'},{value:'quoted',label:'تم إرسال عرض السعر'},{value:'accepted',label:'مقبول'},{value:'rejected',label:'مرفوض'},{value:'closed',label:'مغلق'}]},{key:'adminNotes',label:'ملاحظات داخلية',type:'textarea'}]},
+ contactMessages:{title:'رسائل التواصل',path:'/api/v1/admin/contact-messages',editable:true,fields:[{key:'name',label:'الاسم'},{key:'email',label:'البريد الإلكتروني'},{key:'subject',label:'الموضوع'},{key:'message',label:'الرسالة',type:'textarea'},{key:'status',label:'الحالة',type:'select',options:[{value:'new',label:'جديد'},{value:'read',label:'تمت القراءة'},{value:'replied',label:'تم الرد'},{value:'closed',label:'مغلق'}]},{key:'adminNotes',label:'ملاحظات داخلية',type:'textarea'}]},
+ customers:{title:'العملاء',path:'/api/v1/admin/customers'},
  subscriptions:{title:'الاشتراكات',path:'/api/v1/admin/subscriptions'},invoices:{title:'الفواتير',path:'/api/v1/admin/invoices'},
  support:{title:'تذاكر الدعم',path:'/api/v1/admin/support-tickets'},
  pages:{title:'صفحات الموقع',path:'/api/v1/admin/content/pages',editable:true,fields:[{key:'title',label:'العنوان بالعربية',required:true},{key:'titleEn',label:'العنوان بالإنجليزية',required:true},{key:'slug',label:'معرّف الصفحة',required:true},{key:'description',label:'الوصف بالعربية',type:'textarea'},{key:'descriptionEn',label:'الوصف بالإنجليزية',type:'textarea'},{key:'content',label:'محتوى الصفحة بصيغة JSON',type:'textarea'},{key:'position',label:'الترتيب',type:'number'},{key:'status',label:'الحالة',type:'select',options:[{value:'published',label:'منشور'},{value:'draft',label:'مسودة'}]}]},
@@ -73,7 +75,7 @@ const nav:{key:Section;label:string;icon:string;group:string}[]=[
  {key:'overview',label:'نظرة عامة',icon:'◫',group:'الرئيسية'},{key:'orders',label:'الطلبات',icon:'▤',group:'المبيعات'},
  {key:'products',label:'القوالب والمنتجات',icon:'▦',group:'المتجر'},{key:'categories',label:'التصنيفات',icon:'▧',group:'المتجر'},{key:'services',label:'الخدمات',icon:'◇',group:'المتجر'},
  {key:'hostingPlans',label:'باقات الاستضافة',icon:'▤',group:'المتجر'},{key:'promotions',label:'القسائم والعروض',icon:'%',group:'المبيعات'},{key:'payments',label:'عمليات الدفع',icon:'◈',group:'المالية'},{key:'domains',label:'النطاقات',icon:'◎',group:'المتجر'},
- {key:'quotes',label:'طلبات التسعير',icon:'☷',group:'العملاء'},{key:'customers',label:'العملاء',icon:'♙',group:'العملاء'},{key:'subscriptions',label:'الاشتراكات',icon:'↻',group:'العملاء'},
+ {key:'quotes',label:'طلبات التسعير',icon:'☷',group:'العملاء'},{key:'contactMessages',label:'رسائل التواصل',icon:'✉',group:'العملاء'},{key:'customers',label:'العملاء',icon:'♙',group:'العملاء'},{key:'subscriptions',label:'الاشتراكات',icon:'↻',group:'العملاء'},
  {key:'invoices',label:'الفواتير',icon:'▣',group:'المالية'},{key:'support',label:'الدعم الفني',icon:'✉',group:'العملاء'},
  {key:'pages',label:'صفحات الموقع',icon:'▤',group:'المحتوى'},{key:'articles',label:'المقالات',icon:'✎',group:'المحتوى'},{key:'banners',label:'البنرات',icon:'▧',group:'المحتوى'},{key:'navigation',label:'قوائم التنقل',icon:'☷',group:'المحتوى'},
  {key:'reports',label:'التقارير',icon:'▥',group:'التحليلات'},{key:'notifications',label:'الإشعارات',icon:'♧',group:'النظام'},{key:'roles',label:'الأدوار والصلاحيات',icon:'♙',group:'النظام'},{key:'audit',label:'سجل العمليات',icon:'◷',group:'النظام'},{key:'storeSettings',label:'هوية المتجر',icon:'◉',group:'النظام'},{key:'settings',label:'الإعدادات',icon:'⚙',group:'النظام'}
