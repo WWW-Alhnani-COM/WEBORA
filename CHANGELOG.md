@@ -1,3 +1,14 @@
+# Unreleased — Shared storefront identity and settings
+
+- Seeded current WEBORA store identity, announcement copy, footer description, WhatsApp contact, currency, and locale into PostgreSQL.
+- Added a public store-settings endpoint consumed by the storefront header, announcement strip, footer, and WhatsApp link.
+- Fixed the admin settings editor to load the settings object and save it through the existing PUT endpoint instead of generic POST/PATCH requests.
+- Expanded bilingual admin settings fields and added server-side validation for store name, WhatsApp number, optional support email, locale, currency, and copy lengths.
+- Normalized WhatsApp numbers before persistence.
+
+### Validation and deployment
+
+- Render build and live settings read/write verification are pending.
 # Unreleased — Customer support ticket workflow
 
 - Added authenticated customer support ticket creation, listing, detail, and reply endpoints.
