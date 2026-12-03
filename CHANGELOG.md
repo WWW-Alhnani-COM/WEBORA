@@ -1,3 +1,17 @@
+# Unreleased — Database-managed services and hosting plans
+
+- Added an idempotent EF Core migration that seeds the six existing bilingual services and three hosting plans into PostgreSQL Records, keyed by resource and slug.
+- Preserved the existing service descriptions, starting prices, hosting prices, billing periods, feature lists, featured-plan selection, and display order.
+- Added public read endpoints for published services and hosting plans; the storefront now loads both datasets from PostgreSQL instead of importing frontend hardcoded arrays.
+- Expanded the administrator editor with bilingual service and hosting fields, pricing labels, hosting features, featured state, ordering, and publication status.
+- Added server-side validation for unique slugs, bilingual names, prices, publication status, and hosting feature arrays.
+- The seed migration inserts only missing slugs and intentionally does not overwrite existing administrator-managed records.
+
+### Validation and deployment
+
+- Production database migration execution and live API verification are pending CI and deployment.
+- No payment, checkout, subscription activation, or domain registrar integration is included in this phase.
+
 # Unreleased — Full-bleed template card images
 
 - Changed uploaded template images to `object-fit: cover` so they fill the fixed card preview without empty bands.
