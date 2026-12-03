@@ -13,17 +13,3 @@ export const templates: Template[] = [
   { id: 'saas', name: 'واجهة منصة SaaS', category: 'منصات البرمجيات', categoryEn: 'SaaS platforms', description: 'صفحات تسويقية ومزايا وأسعار وواجهة تعريفية لمنصتك.', descriptionEn: 'A SaaS marketing layout with product features, pricing, and onboarding pages.', price: 279, stack: 'Next.js · TypeScript' },
 ]
 export const categories = ['الكل', ...Array.from(new Set(templates.map(item => item.category)))]
-export const services = [
-  { id: 'web', title: 'تصميم وتطوير المواقع', en: 'Website design & development', desc: 'مواقع تعريفية وتجارية سريعة ومتجاوبة بهوية تناسب نشاطك.', enDesc: 'Responsive business and commercial websites tailored to your brand.', price: 'يبدأ من 500 ر.س' },
-  { id: 'ecommerce', title: 'تطوير المتاجر الإلكترونية', en: 'E-commerce development', desc: 'متجر متكامل بتجربة شراء واضحة وإدارة سهلة للمنتجات والطلبات.', enDesc: 'A complete store with a clear buying journey and easy product management.', price: 'يبدأ من 1,000 ر.س' },
-  { id: 'systems', title: 'الأنظمة ولوحات التحكم', en: 'Business systems & dashboards', desc: 'أنظمة مخصصة وسير عمل ولوحات متابعة حسب احتياج مشروعك.', enDesc: 'Custom systems, workflows, and dashboards built around your operations.', price: 'يبدأ من 1,500 ر.س' },
-  { id: 'mobile', title: 'تطبيقات الجوال', en: 'Mobile applications', desc: 'تطبيقات Android وiOS وتجارب مترابطة مع خدماتك الرقمية.', enDesc: 'Android and iOS apps connected to your digital services.', price: 'يبدأ من 2,000 ر.س' },
-  { id: 'automation', title: 'الأتمتة والذكاء الاصطناعي', en: 'AI & business automation', desc: 'أتمتة إجراءات العمل وربط الأدوات وبناء مساعدين ذكيين.', enDesc: 'Automate workflows, connect tools, and build practical AI assistants.', price: 'يبدأ من 1,000 ر.س' },
-  { id: 'whatsapp', title: 'مساعد واتساب الذكي', en: 'WhatsApp AI assistant', desc: 'مساعد محادثة للردود الأولية واستقبال الطلبات وتنظيم الاستفسارات.', enDesc: 'A conversational assistant for first-line replies, requests, and inquiries.', price: 'يبدأ من 1,000 ر.س' },
-]
-export const hostingPlans = [
-  { id: 'starter', name: 'البداية', en: 'Starter', price: 29, annualPrice: 290, period: 'شهرياً', enPeriod: 'monthly', features: ['موقع واحد', 'شهادة SSL', 'نسخ احتياطي أساسي'], enFeatures: ['1 website', 'SSL certificate', 'Basic backups'] },
-  { id: 'business', name: 'الأعمال', en: 'Business', price: 59, annualPrice: 590, period: 'شهرياً', enPeriod: 'monthly', features: ['حتى 5 مواقع', 'شهادة SSL', 'نسخ احتياطي يومي', 'دعم أسرع'], enFeatures: ['Up to 5 websites', 'SSL certificate', 'Daily backups', 'Priority support'], featured: true },
-  { id: 'pro', name: 'الاحترافية', en: 'Professional', price: 119, annualPrice: 1190, period: 'شهرياً', enPeriod: 'monthly', features: ['حتى 15 موقعاً', 'موارد أعلى', 'نسخ احتياطي يومي', 'دعم مميز'], enFeatures: ['Up to 15 websites', 'More resources', 'Daily backups', 'Priority support'] },
-]
-
