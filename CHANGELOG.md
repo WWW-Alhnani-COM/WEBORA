@@ -1,3 +1,11 @@
+# Unreleased — Cryptography dependency security patch
+
+- Pin `System.Security.Cryptography.Pkcs` to patched version `9.0.21` to address GitHub security advisories GHSA-846f-f764-76mx (High) and GHSA-2fmv-rv2c-59x7 (Moderate), which affect versions through 9.0.20.
+- The dependency is currently transitive through the .NET package graph; the explicit reference ensures NuGet resolves the patched 9.0.x version.
+
+### Validation
+
+- A fresh Render build and NuGet audit are required to confirm the resolved graph no longer reports the advisories.
 # Unreleased — Admin roles overview
 
 - Implemented the missing `GET /api/v1/admin/roles` endpoint used by the roles and permissions section.
