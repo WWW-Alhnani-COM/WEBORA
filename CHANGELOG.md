@@ -1,3 +1,15 @@
+# Unreleased — Contact messages and service quote requests
+
+- Implemented public POST endpoints for contact messages and custom service quote requests.
+- Validate names, email addresses, subjects, message/detail lengths, and selected service availability before storing submissions in PostgreSQL.
+- Persist submissions in the shared Records store with initial workflow states and public-submission audit events.
+- Added admin list/edit workflows for contact messages and quote requests, including status transitions and internal notes.
+- Existing frontend form endpoint paths are now implemented.
+
+### Validation and deployment
+
+- API build and live submission verification are pending deployment.
+- This phase does not implement automated email, WhatsApp, SMS, or push notifications.
 # Unreleased — Database-managed legal pages and navigation
 
 - Migrated the existing privacy, terms, licences, and refunds pages into PostgreSQL with Arabic and English section content.

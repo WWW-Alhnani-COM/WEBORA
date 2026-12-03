@@ -253,6 +253,82 @@ app.MapGet("/api/v1/content/navigation", async (AppDbContext db) =>
 
 
 
+app.MapPost("/api/v1/contact-messages", async (JsonElement input, AppDbContext db) =>
+{
+    if (input.ValueKind != JsonValueKind.Object)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "بيانات الرسالة غير صالحة."));
+    var raw = input.GetRawText();
+    var name = ReadString(raw, "name");
+    var email = ReadString(raw, "email");
+    var subject = ReadString(raw, "subject");
+    var message = ReadString(raw, "message");
+    if (string.IsNullOrWhiteSpace(name) || name.Length is < 2 or > 120
+        || string.IsNullOrWhiteSpace(email) || email.Length > 254
+        || !System.Net.Mail.MailAddress.TryCreate(email, out _)
+        || string.IsNullOrWhiteSpace(subject) || subject.Length is < 2 or > 180
+        || string.IsNullOrWhiteSpace(message) || message.Length is < 10 or > 5000)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "تحقق من الاسم والبريد والموضوع والرسالة."));
+
+    var record = new ResourceRecord
+    {
+        Resource = "contact-messages",
+        Payload = JsonSerializer.Serialize(new
+        {
+            name, email, subject, message,
+            status = "new",
+            submittedAt = DateTimeOffset.UtcNow
+        })
+    };
+    db.Records.Add(record);
+    db.AuditLogs.Add(new AuditLog { ActorId = "public", Action = "create", Resource = "contact-messages", ResourceId = record.Id.ToString() });
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/contact-messages/{record.Id}", new { data = new { id = record.Id, status = "received" } });
+});
+
+app.MapPost("/api/v1/service-requests", async (JsonElement input, AppDbContext db) =>
+{
+    if (input.ValueKind != JsonValueKind.Object)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "بيانات طلب عرض السعر غير صالحة."));
+    var raw = input.GetRawText();
+    var name = ReadString(raw, "name");
+    var email = ReadString(raw, "email");
+    var serviceId = ReadString(raw, "serviceId");
+    var budget = ReadString(raw, "budget");
+    var details = ReadString(raw, "details");
+    if (string.IsNullOrWhiteSpace(name) || name.Length is < 2 or > 120
+        || string.IsNullOrWhiteSpace(email) || email.Length > 254
+        || !System.Net.Mail.MailAddress.TryCreate(email, out _)
+        || string.IsNullOrWhiteSpace(serviceId) || serviceId.Length > 100
+        || string.IsNullOrWhiteSpace(details) || details.Length is < 15 or > 5000
+        || budget is { Length: > 80 })
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "تحقق من الاسم والبريد والخدمة وتفاصيل المشروع."));
+
+    var serviceRecords = await db.Records.AsNoTracking()
+        .Where(x => x.Resource == "services" && !x.Archived)
+        .ToListAsync();
+    var service = serviceRecords.FirstOrDefault(x => IsPublished(x.Payload)
+        && string.Equals(ReadString(x.Payload, "slug"), serviceId, StringComparison.OrdinalIgnoreCase));
+    if (service is null)
+        return Results.BadRequest(new ApiError("INVALID_SERVICE", "الخدمة المحددة غير متاحة حالياً."));
+
+    var record = new ResourceRecord
+    {
+        Resource = "service-requests",
+        Payload = JsonSerializer.Serialize(new
+        {
+            name, email, serviceId,
+            serviceName = ReadString(service.Payload, "name"),
+            budget, details,
+            status = "new",
+            submittedAt = DateTimeOffset.UtcNow
+        })
+    };
+    db.Records.Add(record);
+    db.AuditLogs.Add(new AuditLog { ActorId = "public", Action = "create", Resource = "service-requests", ResourceId = record.Id.ToString() });
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/v1/service-requests/{record.Id}", new { data = new { id = record.Id, status = "received" } });
+});
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
@@ -739,13 +815,13 @@ admin.MapPost("/auth/logout", async (SignInManager<IdentityUser> signIn) =>
 var resources = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
 {
     ["orders"] = ["orders.read"], ["products"] = ["catalog.read"], ["categories"] = ["catalog.read"],
-    ["services"] = ["catalog.read"], ["service-requests"] = ["sales.read"], ["customers"] = ["customers.read"],
+    ["services"] = ["catalog.read"], ["service-requests"] = ["sales.read"], ["contact-messages"] = ["support.read"], ["customers"] = ["customers.read"],
     ["subscriptions"] = ["sales.read"], ["invoices"] = ["sales.read"], ["support-tickets"] = ["support.read"],
     ["content/pages"] = ["content.read"], ["content/articles"] = ["content.read"], ["promotions"] = ["catalog.read"],
     ["hosting/plans"] = ["catalog.read"], ["payments"] = ["sales.read"], ["domains"] = ["sales.read"],
     ["content/banners"] = ["content.read"], ["content/navigation"] = ["content.read"], ["reports"] = ["reports.read"], ["notifications"] = ["support.read"]
 };
-var writable = new HashSet<string>(["products", "categories", "services", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
+var writable = new HashSet<string>(["products", "categories", "services", "service-requests", "contact-messages", "content/pages", "content/articles", "promotions", "hosting/plans", "content/banners", "content/navigation"], StringComparer.OrdinalIgnoreCase);
 
 foreach (var resource in resources.Keys)
 {
@@ -1155,6 +1231,17 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
             && !(Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == Uri.UriSchemeHttps))
             return "رابط صورة البنر يجب أن يكون صورة مرفوعة إلى WEBORA أو رابط HTTPS.";
 
+        return null;
+    }
+
+    if (resource is "service-requests" or "contact-messages")
+    {
+        var workflowStatus = ReadString(payload.GetRawText(), "status");
+        var allowedStatuses = resource == "service-requests"
+            ? new HashSet<string>(["new", "under_review", "quoted", "accepted", "rejected", "closed"], StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(["new", "read", "replied", "closed"], StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(workflowStatus) || !allowedStatuses.Contains(workflowStatus))
+            return "حالة السجل غير صالحة.";
         return null;
     }
 
