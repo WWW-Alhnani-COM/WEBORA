@@ -1339,7 +1339,9 @@ admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal acto
             return Results.BadRequest(new ApiError("VALIDATION_ERROR", "أحد النصوص التعريفية يتجاوز 240 حرفاً."));
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     if (item is null) { item = new ResourceRecord { Resource = "settings/store" }; db.Records.Add(item); }
-    item.Payload = payload.GetRawText(); item.UpdatedAt = DateTimeOffset.UtcNow;
+    var normalizedSettings = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(raw) ?? new();
+    normalizedSettings["whatsapp"] = JsonSerializer.SerializeToElement(whatsapp);
+    item.Payload = JsonSerializer.Serialize(normalizedSettings); item.UpdatedAt = DateTimeOffset.UtcNow;
     db.AuditLogs.Add(Audit(actor, "update", "settings/store", item.Id.ToString()));
     await db.SaveChangesAsync();
     return Results.Ok(new { data = JsonSerializer.Deserialize<JsonElement>(item.Payload) });
