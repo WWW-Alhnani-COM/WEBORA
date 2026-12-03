@@ -186,6 +186,87 @@ app.MapGet("/api/v1/content/banners", async (AppDbContext db) =>
 });
 
 
+// Public, database-backed storefront content. Draft and archived records are never exposed.
+app.MapGet("/api/v1/services", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "services" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = ReadString(x.Payload, "slug") ?? x.Id.ToString(),
+            title = ReadString(x.Payload, "name") ?? "",
+            en = ReadString(x.Payload, "nameEn") ?? ReadString(x.Payload, "name") ?? "",
+            desc = ReadString(x.Payload, "description") ?? "",
+            enDesc = ReadString(x.Payload, "descriptionEn") ?? ReadString(x.Payload, "description") ?? "",
+            price = ReadString(x.Payload, "priceLabel") ?? ("يبدأ من " + (ReadDecimal(x.Payload, "startingPrice")?.ToString("N0") ?? "0") + " ر.س"),
+            priceEn = ReadString(x.Payload, "priceLabelEn") ?? ("From SAR " + (ReadDecimal(x.Payload, "startingPrice")?.ToString("N0") ?? "0"))
+        }).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/hosting/plans", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "hosting/plans" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(x => new
+        {
+            id = ReadString(x.Payload, "slug") ?? x.Id.ToString(),
+            name = ReadString(x.Payload, "name") ?? "",
+            en = ReadString(x.Payload, "nameEn") ?? ReadString(x.Payload, "name") ?? "",
+            price = ReadDecimal(x.Payload, "monthlyPrice") ?? 0,
+            annualPrice = ReadDecimal(x.Payload, "annualPrice") ?? 0,
+            period = "شهرياً",
+            enPeriod = "monthly",
+            features = ReadStringList(x.Payload, "features"),
+            enFeatures = ReadStringList(x.Payload, "featuresEn"),
+            featured = PayloadBoolean(x.Payload, "featured")
+        }).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/content/pages/{slug}", async (string slug, AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/pages" && !x.Archived).ToListAsync();
+    var page = records.FirstOrDefault(x => string.Equals(ReadString(x.Payload, "slug"), slug, StringComparison.OrdinalIgnoreCase)
+        && IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow));
+    return page is null ? Results.NotFound(new ApiError("NOT_FOUND", "الصفحة غير متاحة.")) : Results.Ok(new { data = ToRecord(page) });
+});
+
+app.MapGet("/api/v1/content/articles", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/articles" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload) && IsWithinPublicationWindow(x.Payload, DateTimeOffset.UtcNow))
+        .OrderByDescending(x => ReadDateTimeOffset(x.Payload, "publishedAt") ?? x.CreatedAt)
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data, meta = new { total = data.Length } });
+});
+
+app.MapGet("/api/v1/content/navigation", async (AppDbContext db) =>
+{
+    var records = await db.Records.AsNoTracking().Where(x => x.Resource == "content/navigation" && !x.Archived).ToListAsync();
+    var data = records.Where(x => IsPublished(x.Payload))
+        .OrderBy(x => ReadInteger(x.Payload, "position") ?? int.MaxValue).ThenBy(x => x.CreatedAt)
+        .Select(ToRecord).ToArray();
+    return Results.Ok(new { data });
+});
+
+app.MapGet("/api/v1/content/store-settings", async (AppDbContext db) =>
+{
+    var item = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
+    if (item is null) return Results.Ok(new { data = new { storeName = "WEBORA", tagline = "", supportEmail = "", whatsapp = "", currency = "SAR", locale = "ar" } });
+    return Results.Ok(new { data = new
+    {
+        storeName = ReadString(item.Payload, "storeName") ?? "WEBORA",
+        tagline = ReadString(item.Payload, "tagline") ?? "",
+        supportEmail = ReadString(item.Payload, "supportEmail") ?? "",
+        whatsapp = ReadString(item.Payload, "whatsapp") ?? "",
+        currency = ReadString(item.Payload, "currency") ?? "SAR",
+        locale = ReadString(item.Payload, "locale") ?? "ar"
+    } });
+});
+
 // Product images are stored in PostgreSQL's existing Records JSONB table.
 // Each upload gets an immutable URL, so replacing an image never breaks old references.
 app.MapPost("/api/v1/admin/product-images", async (HttpRequest request, ClaimsPrincipal actor, AppDbContext db) =>
@@ -489,6 +570,103 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+
+// Migrate the existing visible services, hosting plans, and navigation into PostgreSQL once.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var marker = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Resource == "content/storefront-baseline" && !x.Archived);
+    if (marker is null)
+    {
+        if (!await db.Records.AnyAsync(x => x.Resource == "services" && !x.Archived))
+        {
+            var services = new[]
+            {
+                new { name="تصميم وتطوير المواقع", nameEn="Website design & development", slug="web", description="مواقع تعريفية وتجارية سريعة ومتجاوبة بهوية تناسب نشاطك.", descriptionEn="Responsive business and commercial websites tailored to your brand.", startingPrice=500, priceLabel="يبدأ من 500 ر.س", priceLabelEn="From SAR 500", position=1, status="active" },
+                new { name="تطوير المتاجر الإلكترونية", nameEn="E-commerce development", slug="ecommerce", description="متجر متكامل بتجربة شراء واضحة وإدارة سهلة للمنتجات والطلبات.", descriptionEn="A complete store with a clear buying journey and easy product management.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=2, status="active" },
+                new { name="الأنظمة ولوحات التحكم", nameEn="Business systems & dashboards", slug="systems", description="أنظمة مخصصة وسير عمل ولوحات متابعة حسب احتياج مشروعك.", descriptionEn="Custom systems, workflows, and dashboards built around your operations.", startingPrice=1500, priceLabel="يبدأ من 1,500 ر.س", priceLabelEn="From SAR 1,500", position=3, status="active" },
+                new { name="تطبيقات الجوال", nameEn="Mobile applications", slug="mobile", description="تطبيقات Android وiOS وتجارب مترابطة مع خدماتك الرقمية.", descriptionEn="Android and iOS apps connected to your digital services.", startingPrice=2000, priceLabel="يبدأ من 2,000 ر.س", priceLabelEn="From SAR 2,000", position=4, status="active" },
+                new { name="الأتمتة والذكاء الاصطناعي", nameEn="AI & business automation", slug="automation", description="أتمتة إجراءات العمل وربط الأدوات وبناء مساعدين ذكيين.", descriptionEn="Automate workflows, connect tools, and build practical AI assistants.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=5, status="active" },
+                new { name="مساعد واتساب الذكي", nameEn="WhatsApp AI assistant", slug="whatsapp", description="مساعد محادثة للردود الأولية واستقبال الطلبات وتنظيم الاستفسارات.", descriptionEn="A conversational assistant for first-line replies, requests, and inquiries.", startingPrice=1000, priceLabel="يبدأ من 1,000 ر.س", priceLabelEn="From SAR 1,000", position=6, status="active" }
+            };
+            foreach (var item in services) db.Records.Add(new ResourceRecord { Resource = "services", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "hosting/plans" && !x.Archived))
+        {
+            var plans = new[]
+            {
+                new { name="البداية", nameEn="Starter", slug="starter", monthlyPrice=29, annualPrice=290, features="موقع واحد\nشهادة SSL\nنسخ احتياطي أساسي", featuresEn="1 website\nSSL certificate\nBasic backups", featured=false, position=1, status="active" },
+                new { name="الأعمال", nameEn="Business", slug="business", monthlyPrice=59, annualPrice=590, features="حتى 5 مواقع\nشهادة SSL\nنسخ احتياطي يومي\nدعم أسرع", featuresEn="Up to 5 websites\nSSL certificate\nDaily backups\nPriority support", featured=true, position=2, status="active" },
+                new { name="الاحترافية", nameEn="Professional", slug="pro", monthlyPrice=119, annualPrice=1190, features="حتى 15 موقعاً\nموارد أعلى\nنسخ احتياطي يومي\nدعم مميز", featuresEn="Up to 15 websites\nMore resources\nDaily backups\nPriority support", featured=false, position=3, status="active" }
+            };
+            foreach (var item in plans) db.Records.Add(new ResourceRecord { Resource = "hosting/plans", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "content/navigation" && !x.Archived))
+        {
+            var links = new[]
+            {
+                new { label="القوالب", labelEn="Templates", href="/templates", group="header", position=1, status="active" },
+                new { label="الخدمات", labelEn="Services", href="/services", group="header", position=2, status="active" },
+                new { label="الاستضافة", labelEn="Hosting", href="/hosting", group="header", position=3, status="active" },
+                new { label="من نحن", labelEn="About", href="/about", group="footer", position=1, status="active" },
+                new { label="اتصل بنا", labelEn="Contact", href="/contact", group="footer", position=2, status="active" },
+                new { label="الأسئلة الشائعة", labelEn="FAQ", href="/faq", group="footer", position=3, status="active" },
+                new { label="المدونة", labelEn="Blog", href="/blog", group="footer", position=4, status="active" },
+                new { label="الخصوصية", labelEn="Privacy", href="/privacy", group="footer", position=5, status="active" },
+                new { label="الشروط", labelEn="Terms", href="/terms", group="footer", position=6, status="active" },
+                new { label="التراخيص", labelEn="Licences", href="/licenses", group="footer", position=7, status="active" },
+                new { label="الاسترداد", labelEn="Refunds", href="/refunds", group="footer", position=8, status="active" }
+            };
+            foreach (var item in links) db.Records.Add(new ResourceRecord { Resource = "content/navigation", Payload = JsonSerializer.Serialize(item) });
+        }
+
+        var existingPages = await db.Records.AsNoTracking().Where(x => x.Resource == "content/pages" && !x.Archived).ToListAsync();
+        if (!existingPages.Any(x => string.Equals(ReadString(x.Payload, "slug"), "about", StringComparison.OrdinalIgnoreCase)))
+            db.Records.Add(new ResourceRecord { Resource = "content/pages", Payload = JsonSerializer.Serialize(new { title="من نحن", titleEn="About WEBORA", slug="about", content="تجمع ويبورا بين القوالب الرقمية الجاهزة وخدمات التطوير المخصصة والاستضافة في مكان واحد. نركز على وضوح التجربة وسهولة الاستخدام وبناء حلول قابلة للتوسع وفق احتياج المشروع.\n\nتصميم عملي: واجهات مرتبة ومتجاوبة تساعد الزائر على الوصول إلى ما يحتاجه.\n\nتطوير مرن: حلول مخصصة قابلة للتطوير والتكامل مع الأنظمة المناسبة.\n\nدعم مستمر: مساحة للتواصل والمتابعة وتطوير الخدمات مع نمو المشروع.", contentEn="WEBORA brings ready-made digital templates, custom development, and hosting together. We focus on clear experiences, usability, and solutions that can grow with each project.\n\nPractical design: organized, responsive interfaces that help visitors find what they need.\n\nFlexible development: custom solutions designed to evolve and integrate with the right systems.\n\nOngoing support: a channel for communication, follow-up, and service improvements as projects grow.", status="published" }) });
+
+        var legalPages = new[]
+        {
+            new { title="سياسة الخصوصية", titleEn="Privacy policy", slug="privacy",
+                content="المعلومات التي قد نجمعها\nقد نطلب بيانات التواصل مثل الاسم والبريد الإلكتروني ورقم الجوال عند إنشاء الحساب أو طلب خدمة أو إتمام شراء.\nقد تُعالج بيانات الطلبات والفواتير وسجل التواصل لتقديم الخدمات وإدارة الحسابات والدعم.\nقد تجمع سجلات تقنية أساسية مثل نوع المتصفح وعنوان IP ووقت الطلب لأغراض الأمان وتشخيص الأعطال.\n\nكيف نستخدم المعلومات\nلتنفيذ الطلبات وتقديم المنتجات والخدمات والرد على الاستفسارات.\nلإدارة الحسابات وإتاحة التنزيلات والفواتير والاشتراكات المرتبطة بالعميل.\nلتحسين أداء الموقع وحمايته والوفاء بالالتزامات النظامية عند انطباقها.\n\nمشاركة البيانات وحمايتها\nلا تُباع البيانات الشخصية. وقد تتم مشاركتها بالقدر اللازم مع مزودي الاستضافة والدفع والبريد والخدمات التقنية الذين يساعدون في تشغيل الخدمة، أو عندما يفرض النظام ذلك.\nنستخدم تدابير تقنية وتنظيمية مناسبة لحماية المعلومات، ولا توجد وسيلة نقل أو تخزين إلكتروني يمكن ضمان أمنها المطلق.\n\nحقوقك ومدة الاحتفاظ\nيمكنك طلب الوصول إلى بياناتك أو تصحيحها أو حذفها أو الاعتراض على بعض أوجه معالجتها، وفق الأنظمة المطبقة والاستثناءات النظامية.\nنحتفظ بالمعلومات للمدة اللازمة لتحقيق الأغراض الموضحة أو للوفاء بالالتزامات المحاسبية والنظامية وتسوية النزاعات.\n\nملفات تعريف الارتباط والتحديثات\nقد تُستخدم ملفات ضرورية لتشغيل الموقع وحفظ تفضيلاتك وتحسين التجربة. ويمكن التحكم في ملفات المتصفح من إعداداته.\nقد نحدّث هذه السياسة عند تغير الخدمات أو المتطلبات. سيظهر تاريخ آخر تحديث في هذه الصفحة عند اعتماد النسخة المنشورة.",
+                contentEn="Information we may collect\nContact details such as your name, email address, and phone number when you create an account, request a service, or place an order.\nOrder, invoice, and support records needed to provide services and manage customer accounts.\nBasic technical logs, such as browser type, IP address, and request time, for security and troubleshooting.\n\nHow information is used\nTo fulfil orders, provide products and services, and respond to inquiries.\nTo manage accounts and provide customer downloads, invoices, and subscriptions.\nTo improve site performance, protect the service, and meet applicable legal obligations.\n\nSharing and security\nPersonal information is not sold. It may be shared only as needed with hosting, payment, email, and technical service providers, or where required by law.\nAppropriate technical and organizational safeguards are used. No electronic transmission or storage method can be guaranteed to be completely secure.\n\nYour rights and retention\nYou may request access, correction, or deletion of your information, or object to certain processing, subject to applicable law and its exceptions.\nInformation is retained for as long as needed for the stated purposes or to meet accounting, legal, and dispute-resolution requirements.\n\nCookies and updates\nEssential cookies may be used to operate the site, remember preferences, and improve the experience. Browser settings can control cookies.\nThis policy may be updated as services or requirements change. The publication date should be added when the approved version is released.", status="published" },
+            new { title="الشروط والأحكام", titleEn="Terms & conditions", slug="terms",
+                content="نطاق الخدمة\nتوفر ويبورا قوالب رقمية وخدمات تصميم وتطوير مواقع وتطبيقات وأنظمة، إضافة إلى باقات استضافة وخدمات رقمية أخرى بحسب وصف كل عرض.\nتوضح صفحة المنتج أو عرض السعر نطاق التسليم والمخرجات والمدة والتكلفة وأي متطلبات خاصة. ولا تُعد المحادثات أو المواد التسويقية بديلاً عن اتفاق مكتوب عند الحاجة.\n\nالطلبات والأسعار والدفع\nتُعرض الأسعار بالريال السعودي ما لم يُذكر خلاف ذلك، وقد تتغير قبل تأكيد الطلب. ويُعتمد السعر النهائي الموضح في ملخص الطلب أو عرض السعر المقبول.\nلا يُعد الطلب مدفوعاً إلا بعد تأكيد مزود الدفع أو استلام المبلغ بالطريقة المعتمدة. وتصدر مستندات الطلب وفق البيانات التي يقدمها العميل.\n\nالتزامات العميل\nيلتزم العميل بتقديم معلومات صحيحة، وامتلاك الحقوق اللازمة للمواد والشعارات والمحتوى الذي يرسله، ومراجعة متطلبات المشروع واعتماد المخرجات ضمن المراحل المتفق عليها.\nلا يجوز استخدام الخدمات أو المنتجات في نشاط مخالف للأنظمة أو ينتهك حقوق الآخرين.\n\nالملكية الفكرية والترخيص\nتبقى حقوق الأدوات والمكونات والمواد السابقة التي تملكها ويبورا أو أطرافها محفوظة لأصحابها.\nيحدد وصف المنتج أو الاتفاق المكتوب نطاق الترخيص الممنوح للعميل، بما في ذلك الاستخدام والتعديل وإعادة التوزيع إن سُمح بذلك صراحة.\n\nالمسؤولية والتعديلات\nتُبذل عناية مهنية معقولة في تنفيذ الخدمات، ولا يُضمن توفر الموقع دون انقطاع أو خلوه من جميع الأخطاء أو توافقه مع كل بيئة خارج نطاق الاتفاق.\nتُعالج طلبات التعديل والدعم وفق النطاق والمدة الموضحين في وصف المنتج أو الاتفاق. وأي عمل إضافي قد يتطلب عرض سعر منفصلاً.\n\nالتواصل وتسوية النزاعات\nللاستفسارات المتعلقة بهذه الشروط يمكن التواصل عبر قناة واتساب الموضحة في الموقع.\nتخضع العلاقة للأنظمة ذات الصلة المعمول بها، مع مراعاة حقوق المستهلك والالتزامات النظامية التي لا يجوز الاتفاق على استبعادها.",
+                contentEn="Scope of services\nWEBORA offers digital templates, website and application design and development, business systems, hosting plans, and other digital services as described in each offer.\nThe product page or accepted quotation defines deliverables, scope, timeline, price, and any special requirements. Marketing material or informal messages do not replace a written agreement where one is required.\n\nOrders, prices, and payment\nPrices are shown in Saudi riyals unless stated otherwise and may change before an order is confirmed. The final amount is the one shown in the accepted quote or order summary.\nAn order is considered paid only after confirmation by the payment provider or receipt through an approved method. Order documents are issued using the details supplied by the customer.\n\nCustomer responsibilities\nCustomers must provide accurate information, hold the necessary rights to submitted materials and content, and review and approve project deliverables at the agreed stages.\nServices and products may not be used for unlawful purposes or to infringe another party’s rights.\n\nIntellectual property and licence\nRights to pre-existing tools, components, and materials owned by WEBORA or third parties remain with their respective owners.\nThe product description or written agreement defines the licence granted to the customer, including use, modification, and redistribution where expressly permitted.\n\nLiability and revisions\nServices are delivered with reasonable professional care. Continuous availability, zero defects, or compatibility with environments outside the agreed scope are not guaranteed.\nRevisions and support follow the scope and period stated in the product description or agreement. Additional work may require a separate quotation.\n\nContact and disputes\nQuestions about these terms can be sent through the WhatsApp contact channel shown on the website.\nThe relationship is governed by applicable laws and regulations, without limiting mandatory consumer rights or obligations that cannot be excluded by agreement.", status="published" },
+            new { title="التراخيص وحقوق الاستخدام", titleEn="Licences & usage rights", slug="licenses",
+                content="ترخيص المنتجات الرقمية\nيمنح شراء القالب حق استخدامه وفق نوع الترخيص المحدد في صفحة المنتج أو الفاتورة.\nما لم ينص الترخيص صراحة على خلاف ذلك، لا يجوز إعادة بيع ملفات القالب أو نشرها أو توزيعها كمنتج مستقل أو منح طرف آخر حق الوصول إليها.\nلا تنتقل حقوق العلامات التجارية أو الصور أو الخطوط أو المكتبات التابعة لأطراف ثالثة إلا وفق تراخيص أصحابها.\n\nالتخصيص والاستخدام التجاري\nيجوز تخصيص القالب للمشروع الذي تم شراؤه من أجله ضمن حدود الترخيص.\nقد تتطلب المشاريع المتعددة أو إعادة الاستخدام لعملاء مختلفين ترخيصاً إضافياً بحسب وصف المنتج.\n\nالخدمات المخصصة\nتحدد اتفاقية المشروع ملكية الشيفرة والمخرجات المخصصة وحقوق الاستخدام والتسليم، مع استثناء الأدوات والمكونات السابقة ومكتبات الأطراف الثالثة.\nيجب على العميل الالتزام بتراخيص البرمجيات والخطوط والوسائط الخارجية المستخدمة في مشروعه.",
+                contentEn="Digital product licence\nPurchasing a template grants the right to use it under the licence stated on the product page or invoice.\nUnless the licence expressly states otherwise, template files may not be resold, republished, distributed as a standalone product, or shared with another party.\nThird-party trademarks, images, fonts, and libraries remain subject to their respective owners’ licences.\n\nCustomization and commercial use\nA template may be customized for the project for which it was purchased, within the licence scope.\nMultiple projects or reuse for different clients may require an additional licence as described on the product page.\n\nCustom services\nThe project agreement defines ownership of custom code and deliverables and the applicable usage and handover rights, excluding pre-existing tools, components, and third-party libraries.\nCustomers must comply with licences for external software, fonts, and media used in their projects.", status="published" },
+            new { title="سياسة الاسترداد", titleEn="Refund policy", slug="refunds",
+                content="تقديم طلب الاسترداد\nيمكن للعميل التواصل مع ويبورا عبر واتساب مع رقم الطلب وسبب الطلب وأي مستندات تدعم الحالة.\nتتم مراجعة كل حالة وفق نوع المنتج أو الخدمة وحالة التنفيذ وشروط العرض والأنظمة المطبقة.\n\nالمنتجات الرقمية\nقد تكون المنتجات الرقمية التي تم تسليم ملفاتها أو إتاحة تنزيلها غير قابلة للاسترداد بعد التسليم، إلا إذا كان المنتج معيباً أو لم يطابق وصفه أو أوجب النظام خلاف ذلك.\nإذا تعذر الوصول إلى الملفات بسبب خلل من جانب الخدمة، يتم التحقق من المشكلة ومعالجتها أو تقديم حل مناسب وفق الحالة.\n\nالخدمات المخصصة\nتُراجع طلبات الاسترداد للخدمات المخصصة وفق مراحل العمل المنجزة والتكاليف التي تم الالتزام بها والمخرجات التي تم تسليمها.\nلا يعني إيقاف المشروع تلقائياً استرداد كامل المبلغ؛ ويُحدد أي مبلغ مستحق بعد مراجعة الاتفاق ونطاق العمل المنفذ.\n\nالاستضافة والاشتراكات\nتخضع طلبات استرداد رسوم الاستضافة والاشتراكات لفترة الخدمة المستخدمة وشروط الباقة وسياسة مزود البنية التحتية عند انطباقها.\nتُوضح أي شروط خاصة أو استثناءات في صفحة الباقة أو الاتفاق قبل الشراء.\n\nالمبالغ ووسيلة الإرجاع\nعند الموافقة على الاسترداد، يُعاد المبلغ عبر وسيلة الدفع الأصلية متى كان ذلك متاحاً، أو عبر وسيلة بديلة يتم الاتفاق عليها.\nتعتمد مدة ظهور المبلغ على مزود الدفع والبنك. ولا يُعلن عن مدة ثابتة قبل اعتمادها مع مزود الدفع.",
+                contentEn="Requesting a refund\nContact WEBORA through WhatsApp with your order number, reason for the request, and any supporting documents.\nEach request is reviewed according to the product or service type, delivery status, offer terms, and applicable law.\n\nDigital products\nDigital products whose files have been delivered or made available for download may be non-refundable after delivery, except where the product is defective, materially differs from its description, or applicable law requires otherwise.\nIf access to files is prevented by a service-side issue, the issue will be investigated and an appropriate remedy considered.\n\nCustom services\nRefund requests for custom services are assessed against completed milestones, committed costs, and deliverables already supplied.\nProject cancellation does not automatically create an entitlement to a full refund; any amount due is determined after reviewing the agreement and completed work.\n\nHosting and subscriptions\nRefund requests for hosting and subscription fees are assessed against the service period used, plan terms, and infrastructure provider policy where applicable.\nAny special conditions or exclusions should be stated on the plan page or in the agreement before purchase.\n\nRefund method and timing\nApproved refunds are returned to the original payment method where available, or to another method agreed with the customer.\nThe time for funds to appear depends on the payment provider and bank. No fixed processing period is promised until confirmed with the provider.", status="published" }
+        };
+        foreach (var legalPage in legalPages)
+        {
+            if (!existingPages.Any(x => string.Equals(ReadString(x.Payload, "slug"), legalPage.slug, StringComparison.OrdinalIgnoreCase)))
+            {
+                db.Records.Add(new ResourceRecord { Resource = "content/pages", Payload = JsonSerializer.Serialize(legalPage) });
+            }
+        }
+
+        if (!existingPages.Any(x => string.Equals(ReadString(x.Payload, "slug"), "faq", StringComparison.OrdinalIgnoreCase)))
+            db.Records.Add(new ResourceRecord { Resource = "content/pages", Payload = JsonSerializer.Serialize(new { title="الأسئلة الشائعة", titleEn="Frequently asked questions", slug="faq", content="كيف أشتري قالباً؟\nاختر القالب، راجع تفاصيله، أضفه إلى السلة، ثم أكمل بيانات الطلب وانتقل إلى صفحة الدفع.\n\nهل يمكن تخصيص القوالب؟\nنعم، يمكن تخصيص القالب ضمن نطاق الترخيص ووصف المنتج. ويمكنك طلب تعديلات إضافية عبر خدمات التطوير.\n\nما الذي يحدث بعد الدفع؟\nيتم تأكيد حالة الطلب بعد استلام إشعار موثوق من مزود الدفع، ثم تُتاح تفاصيل الطلب والملفات أو خطوات التنفيذ وفق نوع المنتج.\n\nكيف أطلب خدمة مخصصة؟\nانتقل إلى صفحة الخدمات، اختر نوع الخدمة، واملأ نموذج طلب عرض السعر مع تفاصيل المشروع.\n\nهل توجد باقات استضافة؟\nتتوفر باقات استضافة بمستويات مختلفة. راجع صفحة الاستضافة لمعرفة المزايا والأسعار الحالية.\n\nكيف أتواصل مع الدعم؟\nيمكنك التواصل عبر واتساب أو من خلال قسم الدعم في حساب العميل.\n\nهل يمكن استرداد قيمة الطلب؟\nتختلف الشروط حسب نوع المنتج أو الخدمة وحالة التسليم. راجع سياسة الاسترداد قبل الشراء.", contentEn="How do I purchase a template?\nChoose a template, review its details, add it to your cart, complete your order details, and continue to checkout.\n\nCan templates be customized?\nYes. Templates can be customized within the product description and licence. Additional changes can be requested through our development services.\n\nWhat happens after payment?\nThe order is confirmed after a verified payment-provider notification. Order details, files, or next steps are then made available according to the product type.\n\nHow do I request a custom service?\nVisit Services, choose a service, and submit the quote form with your project details.\n\nDo you offer hosting plans?\nHosting plans are offered at different levels. See the Hosting page for current features and prices.\n\nHow can I contact support?\nContact us through WhatsApp or the Support section in your customer account.\n\nCan I request a refund?\nConditions depend on the product or service type and delivery status. Review the Refund Policy before purchasing.", status="published" }) });
+
+        if (!await db.Records.AnyAsync(x => x.Resource == "content/articles" && !x.Archived))
+        {
+            var articles = new[]
+            {
+                new { title="كيف تختار الموقع المناسب لنشاطك التجاري؟", titleEn="How to choose the right website for your business", slug="choose-the-right-business-website", excerpt="ابدأ بتحديد هدف الموقع والجمهور والوظائف الأساسية، ثم اختر بنية واضحة وتجربة استخدام تناسب عملاءك.", excerptEn="Start with your website goal, audience, and essential features, then choose a clear structure and user experience for your customers.", content="ابدأ بتحديد هدف الموقع والجمهور والوظائف الأساسية، ثم اختر بنية واضحة وتجربة استخدام تناسب عملاءك.", contentEn="Start with your website goal, audience, and essential features, then choose a clear structure and user experience for your customers.", status="published", position=1 },
+                new { title="القالب الجاهز أم التطوير المخصص؟", titleEn="Ready-made template or custom development?", slug="template-or-custom-development", excerpt="القالب نقطة انطلاق سريعة عندما تكون احتياجاتك واضحة، أما التطوير المخصص فيناسب المتطلبات الفريدة والتكاملات وسير العمل الخاص.", excerptEn="A template is a fast starting point when your needs are clear. Custom development is better for unique requirements, integrations, and specialized workflows.", content="القالب نقطة انطلاق سريعة عندما تكون احتياجاتك واضحة، أما التطوير المخصص فيناسب المتطلبات الفريدة والتكاملات وسير العمل الخاص.", contentEn="A template is a fast starting point when your needs are clear. Custom development is better for unique requirements, integrations, and specialized workflows.", status="published", position=2 },
+                new { title="أساسيات تجهيز موقعك للإطلاق", titleEn="Preparing your website for launch", slug="website-launch-checklist", excerpt="راجع سرعة الصفحات، توافق الهاتف، شهادة HTTPS، النسخ الاحتياطية، ونماذج التواصل قبل إطلاق موقعك للجمهور.", excerptEn="Review page speed, mobile usability, HTTPS, backups, and contact forms before launching your website.", content="راجع سرعة الصفحات، توافق الهاتف، شهادة HTTPS، النسخ الاحتياطية، ونماذج التواصل قبل إطلاق موقعك للجمهور.", contentEn="Review page speed, mobile usability, HTTPS, backups, and contact forms before launching your website.", status="published", position=3 }
+            };
+            foreach (var article in articles) db.Records.Add(new ResourceRecord { Resource = "content/articles", Payload = JsonSerializer.Serialize(article) });
+        }
+
+        db.Records.Add(new ResourceRecord { Resource = "content/storefront-baseline", Payload = JsonSerializer.Serialize(new { initialized = true, initializedAt = DateTimeOffset.UtcNow }) });
+        await db.SaveChangesAsync();
+    }
+}
 
 // Customer identity endpoints. Customer accounts are always assigned the customer role;
 // the reserved administrator identity can never be registered or used through these routes.
@@ -823,6 +1001,15 @@ admin.MapGet("/settings/store", async (AppDbContext db) =>
 }).RequireAuthorization("Permission:settings.read");
 admin.MapPut("/settings/store", async (JsonElement payload, ClaimsPrincipal actor, AppDbContext db) =>
 {
+    var storeName = ReadString(payload.GetRawText(), "storeName");
+    var currency = ReadString(payload.GetRawText(), "currency") ?? "SAR";
+    var locale = ReadString(payload.GetRawText(), "locale") ?? "ar";
+    if (string.IsNullOrWhiteSpace(storeName) || storeName.Length > 100)
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "اسم المتجر مطلوب وبحد أقصى 100 حرف."));
+    if (!string.Equals(currency, "SAR", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "العملة المدعومة حالياً هي SAR."));
+    if (locale is not ("ar" or "en"))
+        return Results.BadRequest(new ApiError("VALIDATION_ERROR", "اللغة الافتراضية يجب أن تكون ar أو en."));
     var item = await db.Records.FirstOrDefaultAsync(x => x.Resource == "settings/store" && !x.Archived);
     if (item is null) { item = new ResourceRecord { Resource = "settings/store" }; db.Records.Add(item); }
     item.Payload = payload.GetRawText(); item.UpdatedAt = DateTimeOffset.UtcNow;
@@ -893,6 +1080,18 @@ app.MapFallback(async context =>
 
 app.Run();
 
+
+static decimal? ReadDecimal(string payload, string property)
+{
+    try { using var document = JsonDocument.Parse(payload); return document.RootElement.TryGetProperty(property, out var value) && value.TryGetDecimal(out var number) ? number : null; }
+    catch (JsonException) { return null; }
+}
+
+static string[] ReadStringList(string payload, string property)
+{
+    var value = ReadString(payload, property);
+    return string.IsNullOrWhiteSpace(value) ? [] : value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
 
 static bool PayloadBoolean(string payload, string property)
 {
@@ -1091,12 +1290,21 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         return null;
     }
 
-    if (resource is not ("products" or "categories")) return null;
-    var name = payload.TryGetProperty("name", out var nameValue) && nameValue.ValueKind == JsonValueKind.String
-        ? nameValue.GetString()?.Trim() : null;
-    var slug = payload.TryGetProperty("slug", out var slugValue) && slugValue.ValueKind == JsonValueKind.String
-        ? slugValue.GetString()?.Trim().ToLowerInvariant() : null;
-    if (string.IsNullOrWhiteSpace(name)) return "اسم السجل مطلوب.";
+    if (resource == "content/navigation")
+    {
+        var label = ReadString(payload.GetRawText(), "label");
+        var href = ReadString(payload.GetRawText(), "href");
+        if (string.IsNullOrWhiteSpace(label) || label.Length > 80) return "اسم رابط التنقل مطلوب وبحد أقصى 80 حرفاً.";
+        if (string.IsNullOrWhiteSpace(href) || href.Length > 300 || !href.StartsWith("/", StringComparison.Ordinal))
+            return "وجهة رابط التنقل يجب أن تكون مساراً داخلياً أو رابط HTTPS.";
+        return null;
+    }
+
+    if (resource is not ("products" or "categories" or "services" or "hosting/plans" or "content/pages" or "content/articles")) return null;
+    var titleKey = resource is "content/pages" or "content/articles" ? "title" : "name";
+    var name = ReadString(payload.GetRawText(), titleKey);
+    var slug = ReadString(payload.GetRawText(), "slug")?.ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(name) || name.Length > 180) return "اسم السجل أو عنوانه مطلوب وبحد أقصى 180 حرفاً.";
     if (string.IsNullOrWhiteSpace(slug) || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
         return "الرابط المختصر مطلوب ويجب أن يتكون من أحرف إنجليزية صغيرة وأرقام وشرطات فقط.";
 
@@ -1121,6 +1329,20 @@ static async Task<string?> ValidateCatalogPayload(AppDbContext db, string resour
         if (payload.TryGetProperty("stockQuantity", out var stock) && stock.ValueKind != JsonValueKind.Null
             && (stock.ValueKind != JsonValueKind.Number || !stock.TryGetInt32(out var quantity) || quantity < 0))
             return "الكمية المتاحة يجب أن تكون صفراً أو رقماً صحيحاً موجباً.";
+    }
+    if (resource == "services" && payload.TryGetProperty("startingPrice", out var servicePrice)
+        && servicePrice.ValueKind != JsonValueKind.Null && (!servicePrice.TryGetDecimal(out var serviceAmount) || serviceAmount < 0))
+        return "السعر الابتدائي للخدمة يجب أن يكون صفراً أو قيمة موجبة.";
+    if (resource == "hosting/plans")
+    {
+        foreach (var priceKey in new[] { "monthlyPrice", "annualPrice" })
+            if (!payload.TryGetProperty(priceKey, out var planPrice) || !planPrice.TryGetDecimal(out var planAmount) || planAmount <= 0)
+                return "السعر الشهري والسنوي للباقة يجب أن يكونا أكبر من صفر.";
+    }
+    if (resource is "content/pages" or "content/articles")
+    {
+        var content = ReadString(payload.GetRawText(), "content");
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 50000) return "محتوى الصفحة مطلوب وبحد أقصى 50000 حرف.";
     }
     return null;
 }

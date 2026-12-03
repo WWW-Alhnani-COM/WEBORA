@@ -1,6 +1,6 @@
 # WEBORA — Admin Frontend / Backend Contracts
 
-This document defines the REST interface required by the WEBORA administration frontend. These routes are proposed contracts, not deployed backend services.
+This document defines the REST interface used by the WEBORA administration frontend. Catalog, CMS, navigation, and store identity resource routes are implemented by the ASP.NET Core backend; remaining resource routes are implemented only where explicitly noted.
 
 ## Conventions
 - Base URL: `VITE_API_BASE_URL`; API prefix: `/api/v1`.
@@ -28,6 +28,15 @@ Login request: `{ "email": "admin@example.com", "password": "..." }`. Return an 
 | GET | `/api/v1/admin/overview` | Optional aggregate dashboard response |
 
 The current frontend reads total counts from list endpoints using `page=1&pageSize=1` and `meta.total`. Implement `overview` for a single efficient dashboard request if desired.
+
+## Store identity settings
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/admin/settings/store` | Read the singleton store identity record |
+| PUT | `/api/v1/admin/settings/store` | Replace the store identity record |
+
+The settings editor must use PUT on the collection endpoint (not POST or PATCH by record ID). Public storefront consumers use `GET /api/v1/content/store-settings`, which returns only the allowlisted public fields.
 
 ## Resource endpoints
 

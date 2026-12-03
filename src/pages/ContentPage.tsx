@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
-import { api, apiPaths } from '../lib/api'
+import { api, apiPaths, getApiBaseUrl } from '../lib/api'
 
 type LegalSection = { title: string; body: string[] }
 
@@ -92,7 +92,20 @@ const faqs: Array<[string, string, string, string]> = [
 ]
 
 export function ContentPage() {
-  const { page, t, navigate } = useStorefront()
+  const { page, t, navigate, ar, storeSettings } = useStorefront()
+  const [cmsPage, setCmsPage] = useState<{title?:string;titleEn?:string;content?:string;contentEn?:string} | null>(null)
+  const [articles, setArticles] = useState<{id:string;title:string;titleEn?:string;excerpt?:string;excerptEn?:string;content?:string;contentEn?:string}[]>([])
+  useEffect(() => {
+    let active = true
+    setCmsPage(null)
+    if (!getApiBaseUrl()) return
+    if (page === 'blog') {
+      void api.get<{data:typeof articles}>('/api/v1/content/articles').then(r => { if (active) setArticles(Array.isArray(r.data.data) ? r.data.data : []) }).catch(() => { if (active) setArticles([]) })
+    } else if (['about','faq','privacy','terms','licenses','refunds'].includes(page)) {
+      void api.get<{data:{title?:string;titleEn?:string;content?:string;contentEn?:string}}>('/api/v1/content/pages/' + page).then(r => { if (active) setCmsPage(r.data.data ?? null) }).catch(() => { if (active) setCmsPage(null) })
+    }
+    return () => { active = false }
+  }, [page])
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '' })
   const [contactStatus, setContactStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [contactError, setContactError] = useState('')
@@ -118,13 +131,15 @@ export function ContentPage() {
     <section className="page-section narrow-page content-page">
       <div className="page-heading">
         <div className="eyebrow"><span />{t('ويبورا','WEBORA')}</div>
-        <h1>{t(title[0], title[1])}</h1>
+        <h1>{cmsPage ? ((ar ? cmsPage.title : cmsPage.titleEn || cmsPage.title) || t(title[0], title[1])) : t(title[0], title[1])}</h1>
         <p>{page === 'notFound' ? t('عذراً، لم نتمكن من العثور على الصفحة التي تبحث عنها. قد يكون الرابط غير صحيح أو أن الصفحة نُقلت.','Sorry, we could not find the page you requested. The link may be incorrect or the page may have moved.') : page === 'about' ? t('نبني تجارب رقمية عملية تساعد الأفراد والمنشآت على تقديم أعمالهم وخدماتهم بثقة.','We build practical digital experiences that help people and businesses present their work and services with confidence.') : page === 'contact' ? t('يسعدنا استقبال استفساراتك ومناقشة مشروعك والإجابة عن أسئلتك.','Contact us with questions, project ideas, or requests for assistance.') : page === 'faq' ? t('إجابات واضحة حول القوالب والخدمات والطلبات والاستضافة.','Clear answers about templates, services, orders, and hosting.') : page === 'blog' ? t('مقالات وإرشادات حول بناء الحضور الرقمي وتطوير الأعمال.','Articles and practical guidance on digital presence and business development.') : t('يرجى قراءة التفاصيل التالية قبل استخدام خدمات ويبورا أو طلب منتجاتها.','Please review the following information before using WEBORA services or ordering products.')}</p>
       </div>
 
+      {cmsPage && <article className="static-content-panel cms-page-content"><div>{((ar ? cmsPage.content : cmsPage.contentEn || cmsPage.content) || '').split(/\n{2,}/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div></article>}
+
       {page === 'notFound' && <div className="empty-state content-empty-state"><span className="account-empty-icon">404</span><h2>{t('هذه الصفحة غير متاحة','This page is unavailable')}</h2><p>{t('يمكنك العودة إلى الصفحة الرئيسية أو استكشاف القوالب والخدمات.','Return to the homepage or explore templates and services.')}</p><div className="not-found-actions"><button className="button button-dark" onClick={() => navigate('home')}>{t('العودة للرئيسية','Back to home')}</button><button className="button button-light" onClick={() => navigate('templates')}>{t('تصفح القوالب','Browse templates')}</button></div></div>}
 
-      {page === 'about' && <div className="content-stack">
+      {page === 'about' && !cmsPage && <div className="content-stack">
         <article className="static-content-panel"><span className="product-category">WEBORA / OUR PURPOSE</span><h2>{t('من الفكرة إلى تجربة رقمية متكاملة','From an idea to a complete digital experience')}</h2><p>{t('تجمع ويبورا بين القوالب الرقمية الجاهزة وخدمات التطوير المخصصة والاستضافة في مكان واحد. نركز على وضوح التجربة وسهولة الاستخدام وبناء حلول قابلة للتوسع وفق احتياج المشروع.','WEBORA brings ready-made digital templates, custom development, and hosting together. We focus on clear experiences, usability, and solutions that can grow with each project.')}</p></article>
         <div className="content-feature-grid">
           <article className="content-feature"><span>01</span><h3>{t('تصميم عملي','Practical design')}</h3><p>{t('واجهات مرتبة ومتجاوبة تساعد الزائر على الوصول إلى ما يحتاجه.','Organized, responsive interfaces that help visitors find what they need.')}</p></article>
@@ -135,22 +150,22 @@ export function ContentPage() {
       </div>}
 
       {page === 'contact' && <div className="contact-layout">
-        <div className="static-content-panel contact-details"><h2>{t('قنوات التواصل','Contact channels')}</h2><p>{t('للاستفسارات العامة وطلبات المشاريع والدعم، تواصل مع فريق ويبورا.','For general inquiries, project requests, and support, contact the WEBORA team.')}</p><a className="button button-dark" href="https://wa.me/966503104101" target="_blank" rel="noreferrer">WhatsApp ↗</a><div className="contact-detail-row"><span>{t('الخدمات','Services')}</span><button className="text-link" onClick={() => navigate('services')}>{t('طلب عرض سعر','Request a quote')} ↗</button></div><div className="contact-detail-row"><span>{t('الاستضافة','Hosting')}</span><button className="text-link" onClick={() => navigate('hosting')}>{t('عرض الباقات','View plans')} ↗</button></div></div>
+        <div className="static-content-panel contact-details"><h2>{t('قنوات التواصل','Contact channels')}</h2><p>{t('للاستفسارات العامة وطلبات المشاريع والدعم، تواصل مع فريق ويبورا.','For general inquiries, project requests, and support, contact the WEBORA team.')}</p><a className="button button-dark" href={'https://wa.me/' + storeSettings.whatsapp.replace(/[^0-9]/g, '')} target="_blank" rel="noreferrer">WhatsApp ↗</a>{storeSettings.supportEmail && <div className="contact-detail-row"><span>{t('البريد الإلكتروني','Email')}</span><a href={'mailto:' + storeSettings.supportEmail}>{storeSettings.supportEmail}</a></div>}<div className="contact-detail-row"><span>{t('الخدمات','Services')}</span><button className="text-link" onClick={() => navigate('services')}>{t('طلب عرض سعر','Request a quote')} ↗</button></div><div className="contact-detail-row"><span>{t('الاستضافة','Hosting')}</span><button className="text-link" onClick={() => navigate('hosting')}>{t('عرض الباقات','View plans')} ↗</button></div></div>
         {contactStatus === 'success' ? <div className="success-panel" role="status"><span className="account-empty-icon">✓</span><h2>{t('تم استلام رسالتك','Your message has been received')}</h2><p>{t('شكراً لتواصلك مع ويبورا.','Thank you for contacting WEBORA.')}</p><button className="button button-light" onClick={() => setContactStatus('idle')}>{t('إرسال رسالة أخرى','Send another message')}</button></div> : <form className="quote-form contact-form" onSubmit={submitContact}><h2>{t('أرسل لنا رسالة','Send us a message')}</h2><label>{t('الاسم','Name')}<input required minLength={2} value={contact.name} onChange={event => setContact(current => ({...current,name:event.target.value}))} /></label><label>{t('البريد الإلكتروني','Email')}<input type="email" required value={contact.email} onChange={event => setContact(current => ({...current,email:event.target.value}))} /></label><label className="wide-field">{t('الموضوع','Subject')}<input required value={contact.subject} onChange={event => setContact(current => ({...current,subject:event.target.value}))} /></label><label className="wide-field">{t('رسالتك','Your message')}<textarea rows={5} required minLength={10} value={contact.message} onChange={event => setContact(current => ({...current,message:event.target.value}))} /></label>{contactStatus === 'error' && <p className="form-feedback form-feedback-error wide-field" role="alert">{contactError}</p>}<button className="button button-dark wide-field" disabled={contactStatus === 'loading'}>{contactStatus === 'loading' ? t('جارٍ الإرسال…','Sending…') : t('إرسال الرسالة','Send message')} ↗</button></form>}
       </div>}
 
-      {page === 'faq' && <div className="static-content-panel faq-list">{faqs.map((faq, index) => <details className="static-faq-item" key={faq[0]} open={index === 0}><summary>{t(faq[0],faq[1])}</summary><p>{t(faq[2],faq[3])}</p></details>)}</div>}
+      {page === 'faq' && !cmsPage && <div className="static-content-panel faq-list">{faqs.map((faq, index) => <details className="static-faq-item" key={faq[0]} open={index === 0}><summary>{t(faq[0],faq[1])}</summary><p>{t(faq[2],faq[3])}</p></details>)}</div>}
 
-      {page === 'blog' && <div className="blog-grid">
+      {page === 'blog' && articles.length > 0 ? <div className="blog-grid">{articles.map(article => <article className="blog-card" key={article.id}><span className="product-category">WEBORA</span><h2>{ar ? article.title : article.titleEn || article.title}</h2><p>{(ar ? article.excerpt : article.excerptEn || article.excerpt) || ''}</p>{(ar ? article.content : article.contentEn || article.content) && <details><summary>{t('اقرأ المقال','Read article')}</summary><p>{ar ? article.content : article.contentEn || article.content}</p></details>}</article>)}</div> : page === 'blog' && <div className="blog-grid">
         <article className="blog-card"><span className="product-category">{t('دليل الأعمال','BUSINESS GUIDE')}</span><h2>{t('كيف تختار الموقع المناسب لنشاطك التجاري؟','How to choose the right website for your business')}</h2><p>{t('ابدأ بتحديد هدف الموقع والجمهور والوظائف الأساسية، ثم اختر بنية واضحة وتجربة استخدام تناسب عملاءك.','Start with your website goal, audience, and essential features, then choose a clear structure and user experience for your customers.')}</p><button className="text-link" onClick={() => navigate('services')}>{t('اطلب استشارة لمشروعك','Discuss your project')} ↗</button></article>
         <article className="blog-card"><span className="product-category">{t('القوالب الرقمية','DIGITAL TEMPLATES')}</span><h2>{t('القالب الجاهز أم التطوير المخصص؟','Ready-made template or custom development?')}</h2><p>{t('القالب نقطة انطلاق سريعة عندما تكون احتياجاتك واضحة، أما التطوير المخصص فيناسب المتطلبات الفريدة والتكاملات وسير العمل الخاص.','A template is a fast starting point when your needs are clear. Custom development is better for unique requirements, integrations, and specialized workflows.')}</p><button className="text-link" onClick={() => navigate('templates')}>{t('استكشف القوالب','Explore templates')} ↗</button></article>
         <article className="blog-card"><span className="product-category">{t('الاستضافة والأمان','HOSTING & SECURITY')}</span><h2>{t('أساسيات تجهيز موقعك للإطلاق','Preparing your website for launch')}</h2><p>{t('راجع سرعة الصفحات، توافق الهاتف، شهادة HTTPS، النسخ الاحتياطية، ونماذج التواصل قبل إطلاق موقعك للجمهور.','Review page speed, mobile usability, HTTPS, backups, and contact forms before launching your website.')}</p><button className="text-link" onClick={() => navigate('hosting')}>{t('تعرف على باقات الاستضافة','View hosting plans')} ↗</button></article>
       </div>}
 
-      {(page === 'privacy' || page === 'terms' || page === 'licenses' || page === 'refunds') && <div className="legal-document">
+      {(page === 'privacy' || page === 'terms' || page === 'licenses' || page === 'refunds') && !cmsPage && <div className="legal-document">
         <div className="legal-meta"><span>{t('آخر مراجعة: 2 ديسمبر 2026','Last reviewed: December 2, 2026')}</span><span>{t('ويبورا','WEBORA')}</span></div>
         {legalCopy[page].ar.map((section, index) => <section className="legal-section" key={section.title}><h2>{t(section.title, legalCopy[page].en[index].title)}</h2>{section.body.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{t(paragraph, legalCopy[page].en[index].body[paragraphIndex])}</p>)}</section>)}
-        <div className="legal-contact-note"><strong>{t('للاستفسارات حول هذه السياسة','Questions about this policy')}</strong><p>{t('يمكنك التواصل مع ويبورا عبر قناة واتساب الموضحة في الموقع.','You can contact WEBORA through the WhatsApp channel shown on this website.')}</p><a href="https://wa.me/966503104101">WhatsApp ↗</a></div>
+        <div className="legal-contact-note"><strong>{t('للاستفسارات حول هذه السياسة','Questions about this policy')}</strong><p>{t('يمكنك التواصل مع ويبورا عبر قناة واتساب الموضحة في الموقع.','You can contact WEBORA through the WhatsApp channel shown on this website.')}</p><a href={'https://wa.me/' + storeSettings.whatsapp.replace(/[^0-9]/g, '')}>WhatsApp ↗</a></div>
       </div>}
     </section>
   )

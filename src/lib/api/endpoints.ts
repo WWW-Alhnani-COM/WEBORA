@@ -1,7 +1,4 @@
-/**
- * Proposed REST contract for the future WEBORA backend.
- * These paths are not live until a backend implements them.
- */
+/** Centralized WEBORA REST endpoint paths. */
 export const apiPaths = {
   auth: {
     register: '/api/v1/auth/register',
@@ -42,8 +39,10 @@ export const apiPaths = {
     supportTickets: '/api/v1/customer/support-tickets',
   },
   content: {
-    pages: '/api/v1/content/pages',
+    page: (slug: string) => '/api/v1/content/pages/' + encodeURIComponent(slug),
     articles: '/api/v1/content/articles',
+    navigation: '/api/v1/content/navigation',
+    storeSettings: '/api/v1/content/store-settings',
   },
   admin: {
     login: '/api/v1/admin/auth/login', logout: '/api/v1/admin/auth/logout', me: '/api/v1/admin/auth/me',
