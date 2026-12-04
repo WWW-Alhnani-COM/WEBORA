@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useStorefront } from '../state/StorefrontContext'
 import { api, apiPaths } from '../lib/api'
 
@@ -22,8 +22,37 @@ export function CheckoutPage() {
   const { page, ar, t, cart, money, total, navigate, setCart, signedIn } = useStorefront()
   const [contact, setContact] = useState<ContactForm>(initialContact)
   const [submitting, setSubmitting] = useState(false)
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [orderConfirmation, setOrderConfirmation] = useState<{ id: string; orderNumber: string; total: number; currency: string; status: string } | null>(null)
+  const [paymentReturn, setPaymentReturn] = useState<{ orderId: string; paymentStatus: string; total?: number; currency?: string } | null>(null)
+
+  useEffect(() => {
+    if (page !== 'checkout') return
+    const params = new URLSearchParams(window.location.search)
+    const orderId = params.get('orderId')
+    if (params.get('payment') !== 'processing' || !orderId) return
+    let active = true
+    let checks = 0
+    let timer: ReturnType<typeof setInterval> | undefined
+    const refreshStatus = async () => {
+      try {
+        const response = await api.get<{ data: { paymentStatus: string; total?: number; currency?: string } }>(apiPaths.payments.status(orderId))
+        if (!active) return
+        const status = response.data.data
+        setPaymentReturn({ orderId, ...status })
+        checks += 1
+        if (status.paymentStatus === 'paid' || status.paymentStatus === 'failed' || checks >= 12) {
+          if (timer) clearInterval(timer)
+        }
+      } catch {
+        checks += 1
+        if (checks >= 12 && timer) clearInterval(timer)
+      }
+    }
+    void refreshStatus()
+    timer = setInterval(() => { void refreshStatus() }, 2500)
+    return () => { active = false; if (timer) clearInterval(timer) }
+  }, [page])
 
   if (page !== 'checkout') return null
 
@@ -34,14 +63,26 @@ export function CheckoutPage() {
     setError('')
 
     try {
-      const result = await api.post<{ data: { id: string; orderNumber: string; total: number; currency: string; status: string } }>(apiPaths.checkout, {
-        customer: contact,
-        items: cart.map(({ id, name, price, qty, kind }) => ({ id, name, price, qty, kind })),
-        currency: 'SAR',
-        locale: ar ? 'ar' : 'en',
-      })
-      setOrderConfirmation(result.data.data)
+      let orderId = pendingOrderId
+      if (!orderId) {
+        const result = await api.post<{ data: { id: string } }>(apiPaths.checkout, {
+          customer: contact,
+          items: cart.map(({ id, name, price, qty, kind }) => ({ id, name, price, qty, kind })),
+          currency: 'SAR',
+          locale: ar ? 'ar' : 'en',
+        })
+        orderId = result.data.data.id
+        setPendingOrderId(orderId)
+      }
+      const session = await api.post<{ data: { sessionId: string; checkoutUrl: string } }>(
+        apiPaths.payments.createCheckoutSession,
+        { orderId },
+      )
+      const checkoutUrl = new URL(session.data.data.checkoutUrl)
+      if (checkoutUrl.protocol !== 'https:') throw new Error('Invalid payment destination.')
+      setPendingOrderId(null)
       setCart([])
+      window.location.assign(checkoutUrl.toString())
     } catch {
       setError(t(
         'تعذر حفظ طلبك حالياً. تحقق من تسجيل الدخول والسلة وحاول مرة أخرى.',
@@ -64,13 +105,18 @@ export function CheckoutPage() {
         <p>{t('أدخل بيانات التواصل لإكمال طلبك بأمان.','Enter your contact details to continue securely.')}</p>
       </div>
 
-      {orderConfirmation ? (
+      {paymentReturn ? (
         <div className="success-panel" role="status">
-          <span className="account-empty-icon">✓</span>
-          <h2>{t('تم تسجيل طلبك بنجاح','Your order has been created')}</h2>
-          <p>{t('رقم الطلب: ','Order number: ')}<strong>{orderConfirmation.orderNumber}</strong></p>
-          <p>{t('إجمالي الطلب: ','Order total: ')}<strong>{money(orderConfirmation.total)}</strong></p>
-          <p>{t('تم حفظ الطلب في حسابك، وسيتم تفعيل الدفع الإلكتروني بعد ربط بوابة الدفع.','Your order is saved to your account. Online payment will be enabled after the payment gateway is connected.')}</p>
+          <span className="account-empty-icon">{paymentReturn.paymentStatus === 'paid' ? '✓' : '…'}</span>
+          <h2>{paymentReturn.paymentStatus === 'paid'
+            ? t('تم تأكيد الدفع بنجاح','Payment confirmed')
+            : paymentReturn.paymentStatus === 'failed'
+              ? t('لم تكتمل عملية الدفع','Payment was not completed')
+              : t('جارٍ التحقق من الدفع','Verifying payment')}</h2>
+          <p>{paymentReturn.paymentStatus === 'paid'
+            ? t('تم تأكيد العملية. يمكنك متابعة تفاصيل الطلب من حسابك.','Your payment is confirmed. You can view the order in your account.')
+            : t('قد يستغرق وصول تأكيد بوابة الدفع لحظات. حدّث صفحة طلباتك إذا لم تتغير الحالة.','The payment provider may take a moment to confirm the transaction. Refresh your orders if the status has not changed.')}</p>
+          <p>{t('رقم الطلب: ','Order: ')}<strong>{paymentReturn.orderId}</strong></p>
           <button className="button button-dark" onClick={() => navigate('account')}>{t('متابعة طلباتي','View my orders')} ↗</button>
         </div>
       ) : !signedIn ? (
@@ -117,16 +163,16 @@ export function CheckoutPage() {
 
             <div className="payment-method-card wide-field">
               <span className="payment-method-icon">⌑</span>
-              <div><strong>{t('الطلب والدفع الإلكتروني','Order and online payment')}</strong><p>{t('سيتم حفظ الطلب الآن. سيتم تفعيل الدفع الإلكتروني عند ربط بوابة الدفع.','Your order will be saved now. Online payment will be enabled when the payment gateway is connected.')}</p></div>
+              <div><strong>{t('الطلب والدفع الإلكتروني','Order and online payment')}</strong><p>{t('سيتم توجيهك إلى صفحة PayTabs الآمنة لإتمام الدفع.','You will be redirected to the secure PayTabs page to complete payment.')}</p></div>
               <span className="payment-secure-mark">SAR</span>
             </div>
 
             {error && <div className="form-feedback form-feedback-error wide-field" role="alert">{error}</div>}
             <button className="button button-dark checkout-submit wide-field" type="submit" disabled={submitting}>
-              {submitting ? t('جارٍ حفظ الطلب…','Saving order…') : t('تأكيد وحفظ الطلب','Confirm and save order')}
+              {submitting ? t('جارٍ حفظ الطلب…','Saving order…') : t('المتابعة إلى الدفع','Continue to payment')}
               {!submitting && <span>↗</span>}
             </button>
-            <p className="checkout-security-note wide-field">{t('لن يتم خصم أي مبلغ في هذه المرحلة؛ الطلب سيبقى بانتظار تفعيل بوابة الدفع.','No payment will be collected at this stage; the order will remain awaiting payment gateway activation.')}</p>
+            <p className="checkout-security-note wide-field">{t('سيتم إتمام الدفع في صفحة PayTabs المستضافة. لا تُدخل بيانات البطاقة إلا داخل صفحة PayTabs.','Payment is completed on PayTabs hosted checkout. Enter card details only on PayTabs.')}</p>
           </form>
 
           <aside className="order-summary">

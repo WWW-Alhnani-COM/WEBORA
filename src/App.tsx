@@ -142,7 +142,7 @@ function App() {
     }
     setDomainMessage(t('صيغة النطاق صحيحة. التوفر والتسجيل يحتاجان إلى تحقق يدوي.','Domain format looks valid. Availability and registration require a manual check.'))
   }
-  const visibleTemplates = useMemo(() => templates.filter(item => (category === 'الكل' || item.category === category) && (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()) || item.categoryEn.toLowerCase().includes(search.toLowerCase()))), [category, search])
+  const visibleTemplates = useMemo(() => { const query = search.trim().toLocaleLowerCase(); return templates.filter(item => (category === 'الكل' || item.category === category) && (!query || [item.name, item.description, item.category, item.categoryEn].some(value => (value ?? '').toLocaleLowerCase().includes(query)))) }, [templates, category, search])
 
   const navigate = (next: Page) => { window.history.pushState({}, '', pathForPage(next)); setPage(next); setSelectedTemplate(null); setNotice(''); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const addToCart = (line: CartLine) => {

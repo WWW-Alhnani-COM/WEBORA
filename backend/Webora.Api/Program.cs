@@ -8,6 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -1182,6 +1183,230 @@ customerApi.MapGet("/orders/{id:guid}", async (Guid id, ClaimsPrincipal principa
         return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
     return Results.Ok(new { data = ToCustomerOrder(record, includeDetails: true) });
 });
+
+// PayTabs Hosted Payment Page: credentials stay on the server; order totals are read from PostgreSQL.
+app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db, IConfiguration configuration, ILogger<Program> logger, CancellationToken cancellationToken) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    if (!input.TryGetProperty("orderId", out var orderIdValue) || orderIdValue.ValueKind != JsonValueKind.String
+        || !Guid.TryParse(orderIdValue.GetString(), out var orderId))
+        return Results.BadRequest(new ApiError("INVALID_ORDER", "معرّف الطلب غير صالح."));
+
+    var order = await db.Records.FirstOrDefaultAsync(x => x.Id == orderId && x.Resource == "orders" && !x.Archived, cancellationToken);
+    if (order is null || !IsOwnedByCustomer(order.Payload, user.Id, user.Email))
+        return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
+    if (string.Equals(ReadString(order.Payload, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new ApiError("ORDER_ALREADY_PAID", "تم دفع هذا الطلب مسبقاً."));
+    var amount = ReadDecimal(order.Payload, "total") ?? 0m;
+    if (amount <= 0 || !string.Equals(ReadString(order.Payload, "currency"), "SAR", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new ApiError("INVALID_ORDER_AMOUNT", "قيمة الطلب أو العملة غير صالحة للدفع."));
+
+    var serverKey = configuration["PAYTABS_SERVER_KEY"];
+    var profileId = configuration["PAYTABS_PROFILE_ID"];
+    if (string.IsNullOrWhiteSpace(serverKey) || string.IsNullOrWhiteSpace(profileId)
+        || !int.TryParse(profileId, out var parsedProfileId))
+        return Results.Problem("إعدادات بوابة الدفع غير مكتملة على الخادم.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    var existingAttempts = await db.Records.Where(x => x.Resource == "payments" && !x.Archived).ToListAsync(cancellationToken);
+    var existingAttempt = existingAttempts.FirstOrDefault(x =>
+        string.Equals(ReadString(x.Payload, "orderId"), orderId.ToString(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(ReadString(x.Payload, "status"), "pending", StringComparison.OrdinalIgnoreCase)
+        && DateTimeOffset.TryParse(ReadString(x.Payload, "expiresAt"), out var expiry) && expiry > DateTimeOffset.UtcNow
+        && !string.IsNullOrWhiteSpace(ReadString(x.Payload, "checkoutUrl")));
+    if (existingAttempt is not null)
+        return Results.Ok(new { data = new { sessionId = ReadString(existingAttempt.Payload, "tranRef"), checkoutUrl = ReadString(existingAttempt.Payload, "checkoutUrl"), expiresAt = ReadString(existingAttempt.Payload, "expiresAt") } });
+
+    var apiBase = configuration["PAYTABS_BASE_URL"] ?? "https://secure.paytabs.sa";
+    var publicApiBase = (configuration["PAYTABS_PUBLIC_BASE_URL"] ?? "https://webora-api.onrender.com").TrimEnd('/');
+    var orderNumber = ReadString(order.Payload, "orderNumber") ?? orderId.ToString();
+    var payload = new
+    {
+        profile_id = parsedProfileId,
+        tran_type = "sale",
+        tran_class = "ecom",
+        cart_id = orderId.ToString(),
+        cart_currency = "SAR",
+        cart_amount = amount,
+        cart_description = "WEBORA order " + orderNumber,
+        callback = publicApiBase + "/api/v1/payments/callback",
+        @return = publicApiBase + "/api/v1/payments/return?orderId=" + Uri.EscapeDataString(orderId.ToString()),
+        customer_details = new
+        {
+            name = ReadString(order.Payload, "customerName") ?? user.UserName ?? "WEBORA customer",
+            email = ReadString(order.Payload, "customerEmail") ?? user.Email,
+            phone = ReadString(order.Payload, "phone") ?? "",
+            country = (ReadString(order.Payload, "country") ?? "SA").Length == 2 ? ReadString(order.Payload, "country") : "SA"
+        }
+    };
+
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    http.DefaultRequestHeaders.TryAddWithoutValidation("authorization", serverKey);
+    HttpResponseMessage response;
+    try
+    {
+        response = await http.PostAsJsonAsync(apiBase.TrimEnd('/') + "/payment/request", payload, cancellationToken);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+    {
+        logger.LogError(exception, "PayTabs session creation request failed for WEBORA order {OrderId}.", orderId);
+        return Results.Problem("تعذر الاتصال ببوابة الدفع حالياً. لم يتم تأكيد الدفع.", statusCode: StatusCodes.Status502BadGateway);
+    }
+    using (response)
+    {
+        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            logger.LogWarning("PayTabs rejected a session request for order {OrderId} with status {Status}.", orderId, (int)response.StatusCode);
+            return Results.Problem("رفضت بوابة الدفع إنشاء جلسة الدفع. تحقق من إعدادات حساب PayTabs التجريبي.", statusCode: StatusCodes.Status502BadGateway);
+        }
+        JsonDocument providerResponse;
+        try { providerResponse = JsonDocument.Parse(responseBody); }
+        catch (JsonException) { return Results.Problem("أعادت بوابة الدفع استجابة غير مفهومة.", statusCode: StatusCodes.Status502BadGateway); }
+        using (providerResponse)
+        {
+            var root = providerResponse.RootElement;
+            var redirectUrl = TryProperty(root, "redirect_url", out var redirectValue) && redirectValue.ValueKind == JsonValueKind.String ? redirectValue.GetString() : null;
+            var tranRef = TryProperty(root, "tran_ref", out var tranValue) && tranValue.ValueKind == JsonValueKind.String ? tranValue.GetString() : null;
+            if (!Uri.TryCreate(redirectUrl, UriKind.Absolute, out var checkoutUri)
+                || checkoutUri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(tranRef))
+                return Results.Problem("لم تُرجع بوابة الدفع رابط دفع صالحاً.", statusCode: StatusCodes.Status502BadGateway);
+
+            var expiresAt = DateTimeOffset.UtcNow.AddMinutes(30);
+            var attempt = new ResourceRecord
+            {
+                Resource = "payments",
+                Payload = JsonSerializer.Serialize(new
+                {
+                    orderId = orderId.ToString(),
+                    customerId = user.Id,
+                    provider = "paytabs",
+                    profileId = profileId,
+                    tranRef,
+                    checkoutUrl = checkoutUri.ToString(),
+                    amount,
+                    currency = "SAR",
+                    status = "pending",
+                    mode = configuration["PAYTABS_MODE"] ?? "test",
+                    createdAt = DateTimeOffset.UtcNow,
+                    expiresAt
+                })
+            };
+            db.Records.Add(attempt);
+            var orderJson = JsonNode.Parse(order.Payload)!.AsObject();
+            orderJson["paymentStatus"] = "pending";
+            orderJson["paymentProvider"] = "paytabs";
+            orderJson["paymentReference"] = tranRef;
+            order.Payload = orderJson.ToJsonString();
+            order.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.Ok(new { data = new { sessionId = tranRef, checkoutUrl = checkoutUri.ToString(), expiresAt } });
+        }
+    }
+}).RequireAuthorization();
+
+app.MapPost("/api/v1/payments/callback", async (HttpRequest request, AppDbContext db, IConfiguration configuration, ILogger<Program> logger, CancellationToken cancellationToken) =>
+{
+    var serverKey = configuration["PAYTABS_SERVER_KEY"];
+    if (string.IsNullOrWhiteSpace(serverKey))
+        return (IResult)Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+    using var reader = new StreamReader(request.Body, Encoding.UTF8);
+    var rawBody = await reader.ReadToEndAsync(cancellationToken);
+    var signature = request.Headers["Signature"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(rawBody))
+        return Results.Unauthorized();
+    var expected = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(serverKey), Encoding.UTF8.GetBytes(rawBody)));
+    var supplied = signature.Trim().ToLowerInvariant();
+    var expectedBytes = Encoding.ASCII.GetBytes(expected);
+    var suppliedBytes = Encoding.ASCII.GetBytes(supplied);
+    if (expectedBytes.Length != suppliedBytes.Length || !CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes))
+        return Results.Unauthorized();
+
+    JsonDocument callback;
+    try { callback = JsonDocument.Parse(rawBody); }
+    catch (JsonException) { return Results.BadRequest(new ApiError("INVALID_CALLBACK", "بيانات إشعار الدفع غير صالحة.")); }
+    using (callback)
+    {
+        var root = callback.RootElement;
+        string? Field(string key) => TryProperty(root, key, out var value) ? value.ToString() : null;
+        var cartId = Field("cart_id");
+        var tranRef = Field("tran_ref");
+        var callbackProfile = Field("profile_id");
+        var currency = Field("cart_currency");
+        var responseStatus = TryProperty(root, "payment_result", out var paymentResult)
+            && TryProperty(paymentResult, "response_status", out var responseValue) ? responseValue.ToString() : null;
+        var amountText = Field("cart_amount");
+        if (!Guid.TryParse(cartId, out var orderId) || string.IsNullOrWhiteSpace(tranRef)
+            || callbackProfile != configuration["PAYTABS_PROFILE_ID"]
+            || !string.Equals(currency, "SAR", StringComparison.OrdinalIgnoreCase)
+            || !decimal.TryParse(amountText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var callbackAmount))
+            return Results.BadRequest(new ApiError("CALLBACK_MISMATCH", "تعذر مطابقة إشعار الدفع مع الطلب."));
+
+        var attempts = await db.Records.Where(x => x.Resource == "payments" && !x.Archived).ToListAsync(cancellationToken);
+        var attempt = attempts.FirstOrDefault(x =>
+            string.Equals(ReadString(x.Payload, "orderId"), orderId.ToString(), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(ReadString(x.Payload, "tranRef"), tranRef, StringComparison.Ordinal));
+        var order = await db.Records.FirstOrDefaultAsync(x => x.Id == orderId && x.Resource == "orders" && !x.Archived, cancellationToken);
+        if (attempt is null || order is null || (ReadDecimal(attempt.Payload, "amount") ?? -1m) != callbackAmount
+            || (ReadDecimal(order.Payload, "total") ?? -1m) != callbackAmount)
+        {
+            logger.LogWarning("PayTabs callback did not match a WEBORA payment attempt for order {OrderId}.", orderId);
+            return Results.BadRequest(new ApiError("CALLBACK_MISMATCH", "بيانات إشعار الدفع لا تطابق محاولة الدفع المسجلة."));
+        }
+        var attemptStatus = ReadString(attempt.Payload, "status");
+        if (string.Equals(attemptStatus, "paid", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attemptStatus, "failed", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ReadString(order.Payload, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
+            return Results.Ok(new { received = true, alreadyProcessed = true });
+
+        var paid = string.Equals(responseStatus, "A", StringComparison.OrdinalIgnoreCase);
+        var attemptJson = JsonNode.Parse(attempt.Payload)!.AsObject();
+        attemptJson["status"] = paid ? "paid" : "failed";
+        attemptJson["responseStatus"] = responseStatus;
+        attemptJson["callbackReceivedAt"] = DateTimeOffset.UtcNow;
+        attempt.Payload = attemptJson.ToJsonString();
+        attempt.UpdatedAt = DateTimeOffset.UtcNow;
+
+        var orderJson = JsonNode.Parse(order.Payload)!.AsObject();
+        orderJson["paymentStatus"] = paid ? "paid" : "failed";
+        if (paid) orderJson["status"] = "confirmed";
+        if (paid) orderJson["paymentConfirmedAt"] = DateTimeOffset.UtcNow.ToString("O");
+        else orderJson.Remove("paymentConfirmedAt");
+        order.Payload = orderJson.ToJsonString();
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+        db.AuditLogs.Add(new AuditLog { ActorId = "paytabs", Action = paid ? "payment_confirmed" : "payment_failed", Resource = "orders", ResourceId = orderId.ToString() });
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new { received = true, paid });
+    }
+}).AllowAnonymous();
+
+app.MapPost("/api/v1/payments/return", async (HttpRequest request, IConfiguration configuration) =>
+{
+    var orderId = request.Query["orderId"].ToString();
+    var storefront = (configuration["STOREFRONT_URL"] ?? "https://webora-storefront.onrender.com").TrimEnd('/');
+    return Results.Redirect(storefront + "/checkout?payment=processing&orderId=" + Uri.EscapeDataString(orderId));
+}).AllowAnonymous();
+app.MapGet("/api/v1/payments/return", (HttpRequest request, IConfiguration configuration) =>
+{
+    var orderId = request.Query["orderId"].ToString();
+    var storefront = (configuration["STOREFRONT_URL"] ?? "https://webora-storefront.onrender.com").TrimEnd('/');
+    return Results.Redirect(storefront + "/checkout?payment=processing&orderId=" + Uri.EscapeDataString(orderId));
+}).AllowAnonymous();
+
+app.MapGet("/api/v1/payments/orders/{orderId:guid}", async (Guid orderId, ClaimsPrincipal principal, UserManager<IdentityUser> users, AppDbContext db) =>
+{
+    var user = await users.GetUserAsync(principal);
+    if (user is null || !await users.IsInRoleAsync(user, CustomerAuthRules.CustomerRole)
+        || CustomerAuthRules.IsReservedAdminEmail(user.Email))
+        return (IResult)Results.Unauthorized();
+    var order = await db.Records.AsNoTracking().FirstOrDefaultAsync(x => x.Id == orderId && x.Resource == "orders" && !x.Archived);
+    if (order is null || !IsOwnedByCustomer(order.Payload, user.Id, user.Email))
+        return Results.NotFound(new ApiError("ORDER_NOT_FOUND", "الطلب غير موجود في حسابك."));
+    return Results.Ok(new { data = new { orderId, status = ReadString(order.Payload, "status"), paymentStatus = ReadString(order.Payload, "paymentStatus"), total = ReadDecimal(order.Payload, "total"), currency = ReadString(order.Payload, "currency") } });
+}).RequireAuthorization();
 
 app.MapPost("/api/v1/admin/auth/login", async (LoginRequest input, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) =>
 {

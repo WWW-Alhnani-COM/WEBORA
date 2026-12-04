@@ -31,7 +31,7 @@ export const apiPaths = {
   checkout: '/api/v1/checkout',
   payments: {
     createCheckoutSession: '/api/v1/payments/checkout-sessions',
-    status: (paymentId: string) => '/api/v1/payments/' + encodeURIComponent(paymentId),
+    status: (orderId: string) => '/api/v1/payments/orders/' + encodeURIComponent(orderId),
   },
   customer: {
     profile: '/api/v1/customer/profile',
