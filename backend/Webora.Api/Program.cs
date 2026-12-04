@@ -1206,7 +1206,6 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
 
     var serverKey = configuration["PAYTABS_SERVER_KEY"];
     var profileId = configuration["PAYTABS_PROFILE_ID"];
-    var baseUrl = (configuration["PAYTABS_BASE_URL"] ?? "https://secure.paytabs.sa").TrimEnd('/');
     if (string.IsNullOrWhiteSpace(serverKey) || string.IsNullOrWhiteSpace(profileId)
         || !int.TryParse(profileId, out var parsedProfileId))
         return Results.Problem("إعدادات بوابة الدفع غير مكتملة على الخادم.", statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -1222,7 +1221,6 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
 
     var apiBase = configuration["PAYTABS_BASE_URL"] ?? "https://secure.paytabs.sa";
     var publicApiBase = (configuration["PAYTABS_PUBLIC_BASE_URL"] ?? "https://webora-api.onrender.com").TrimEnd('/');
-    var storefrontBase = (configuration["STOREFRONT_URL"] ?? "https://webora-storefront.onrender.com").TrimEnd('/');
     var orderNumber = ReadString(order.Payload, "orderNumber") ?? orderId.ToString();
     var payload = new
     {
@@ -1358,7 +1356,10 @@ app.MapPost("/api/v1/payments/callback", async (HttpRequest request, AppDbContex
             logger.LogWarning("PayTabs callback did not match a WEBORA payment attempt for order {OrderId}.", orderId);
             return Results.BadRequest(new ApiError("CALLBACK_MISMATCH", "بيانات إشعار الدفع لا تطابق محاولة الدفع المسجلة."));
         }
-        if (string.Equals(ReadString(order.Payload, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
+        var attemptStatus = ReadString(attempt.Payload, "status");
+        if (string.Equals(attemptStatus, "paid", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attemptStatus, "failed", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ReadString(order.Payload, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
             return Results.Ok(new { received = true, alreadyProcessed = true });
 
         var paid = string.Equals(responseStatus, "A", StringComparison.OrdinalIgnoreCase);
@@ -1372,7 +1373,8 @@ app.MapPost("/api/v1/payments/callback", async (HttpRequest request, AppDbContex
         var orderJson = JsonNode.Parse(order.Payload)!.AsObject();
         orderJson["paymentStatus"] = paid ? "paid" : "failed";
         if (paid) orderJson["status"] = "confirmed";
-        orderJson["paymentConfirmedAt"] = paid ? DateTimeOffset.UtcNow.ToString("O") : null;
+        if (paid) orderJson["paymentConfirmedAt"] = DateTimeOffset.UtcNow.ToString("O");
+        else orderJson.Remove("paymentConfirmedAt");
         order.Payload = orderJson.ToJsonString();
         order.UpdatedAt = DateTimeOffset.UtcNow;
         db.AuditLogs.Add(new AuditLog { ActorId = "paytabs", Action = paid ? "payment_confirmed" : "payment_failed", Resource = "orders", ResourceId = orderId.ToString() });
