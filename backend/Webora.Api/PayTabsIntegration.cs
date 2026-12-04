@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -195,12 +194,16 @@ public static class PayTabsIntegration
                 var tranRef = StringValue(root, "tran_ref");
                 var callbackCurrency = StringValue(root, "cart_currency");
                 var callbackAmount = DecimalValue(root, "cart_amount");
+                var transactionType = StringValue(root, "tran_type");
+                var transactionClass = StringValue(root, "tran_class");
                 if (string.IsNullOrWhiteSpace(configuredProfile)
                     || !string.Equals(callbackProfile, configuredProfile, StringComparison.Ordinal)
                     || !Guid.TryParse(cartId, out var orderId)
                     || string.IsNullOrWhiteSpace(tranRef)
                     || !string.Equals(callbackCurrency, "SAR", StringComparison.OrdinalIgnoreCase)
-                    || callbackAmount is null)
+                    || callbackAmount is null
+                    || transactionType is not null && !string.Equals(transactionType, "sale", StringComparison.OrdinalIgnoreCase)
+                    || transactionClass is not null && !string.Equals(transactionClass, "ecom", StringComparison.OrdinalIgnoreCase))
                     return Results.BadRequest();
 
                 var order = await db.Records.FirstOrDefaultAsync(
