@@ -22,6 +22,7 @@ export function CheckoutPage() {
   const { page, ar, t, cart, money, total, navigate, setCart, signedIn } = useStorefront()
   const [contact, setContact] = useState<ContactForm>(initialContact)
   const [submitting, setSubmitting] = useState(false)
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [paymentReturn, setPaymentReturn] = useState<{ orderId: string; paymentStatus: string; total?: number; currency?: string } | null>(null)
 
@@ -62,18 +63,24 @@ export function CheckoutPage() {
     setError('')
 
     try {
-      const result = await api.post<{ data: { id: string } }>(apiPaths.checkout, {
-        customer: contact,
-        items: cart.map(({ id, name, price, qty, kind }) => ({ id, name, price, qty, kind })),
-        currency: 'SAR',
-        locale: ar ? 'ar' : 'en',
-      })
+      let orderId = pendingOrderId
+      if (!orderId) {
+        const result = await api.post<{ data: { id: string } }>(apiPaths.checkout, {
+          customer: contact,
+          items: cart.map(({ id, name, price, qty, kind }) => ({ id, name, price, qty, kind })),
+          currency: 'SAR',
+          locale: ar ? 'ar' : 'en',
+        })
+        orderId = result.data.data.id
+        setPendingOrderId(orderId)
+      }
       const session = await api.post<{ data: { sessionId: string; checkoutUrl: string } }>(
         apiPaths.payments.createCheckoutSession,
-        { orderId: result.data.data.id },
+        { orderId },
       )
       const checkoutUrl = new URL(session.data.data.checkoutUrl)
       if (checkoutUrl.protocol !== 'https:') throw new Error('Invalid payment destination.')
+      setPendingOrderId(null)
       setCart([])
       window.location.assign(checkoutUrl.toString())
     } catch {
