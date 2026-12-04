@@ -101,9 +101,11 @@ builder.Services.AddAuthorization(o =>
             .RequireAssertion(context => RolePermissions.HasPermission(context.User, permission)));
     }
 });
+builder.Services.AddHttpClient("PayTabs");
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+app.MapPayTabsEndpoints();
 
 // Serve the storefront from the API origin so browser authentication cookies remain first-party.
 app.UseDefaultFiles();
