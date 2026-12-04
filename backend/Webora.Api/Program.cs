@@ -1311,7 +1311,7 @@ app.MapPost("/api/v1/payments/callback", async (HttpRequest request, AppDbContex
 {
     var serverKey = configuration["PAYTABS_SERVER_KEY"];
     if (string.IsNullOrWhiteSpace(serverKey))
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return (IResult)Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
     using var reader = new StreamReader(request.Body, Encoding.UTF8);
     var rawBody = await reader.ReadToEndAsync(cancellationToken);
