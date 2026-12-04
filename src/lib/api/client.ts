@@ -80,3 +80,16 @@ export const api = {
   patch: <T>(path: string, body?: unknown, options?: Omit<ApiRequestOptions, 'method' | 'body'>) => apiRequest<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T>(path: string, options?: Omit<ApiRequestOptions, 'method' | 'body'>) => apiRequest<T>(path, { ...options, method: 'DELETE' }),
 }
+
+/** Resolve API-served media paths against the API origin, not the storefront origin. */
+export function resolveApiAssetUrl(value?: string | null): string {
+  if (!value) return ''
+  const url = value.trim()
+  if (!url || /^(data:|blob:)/i.test(url)) return url
+  try {
+    const base = API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : '')
+    return base ? new URL(url, base).toString() : url
+  } catch {
+    return url
+  }
+}
