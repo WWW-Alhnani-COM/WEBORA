@@ -1285,7 +1285,7 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
                     provider = "paytabs",
                     profileId = profileId,
                     tranRef,
-                    checkoutUrl,
+                    checkoutUrl = checkoutUri.ToString(),
                     amount,
                     currency = "SAR",
                     status = "pending",
@@ -1302,7 +1302,7 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
             order.Payload = orderJson.ToJsonString();
             order.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Ok(new { data = new { sessionId = tranRef, checkoutUrl, expiresAt } });
+            return Results.Ok(new { data = new { sessionId = tranRef, checkoutUrl = checkoutUri.ToString(), expiresAt } });
         }
     }
 }).RequireAuthorization();
