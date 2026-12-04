@@ -130,8 +130,10 @@ public static class PayTabsIntegration
                 var tranRef = StringValue(gatewayRoot, "tran_ref");
                 if (string.IsNullOrWhiteSpace(redirectUrl) || !Uri.TryCreate(redirectUrl, UriKind.Absolute, out var redirectUri)
                     || redirectUri.Scheme != Uri.UriSchemeHttps
-                    || !redirectUri.Host.EndsWith("paytabs.com", StringComparison.OrdinalIgnoreCase)
-                       && !redirectUri.Host.EndsWith("paytabs.sa", StringComparison.OrdinalIgnoreCase)
+                    || !(redirectUri.Host.Equals("paytabs.com", StringComparison.OrdinalIgnoreCase)
+                         || redirectUri.Host.EndsWith(".paytabs.com", StringComparison.OrdinalIgnoreCase)
+                         || redirectUri.Host.Equals("paytabs.sa", StringComparison.OrdinalIgnoreCase)
+                         || redirectUri.Host.EndsWith(".paytabs.sa", StringComparison.OrdinalIgnoreCase))
                     || string.IsNullOrWhiteSpace(tranRef))
                     return Results.Problem("لم تُرجع PayTabs رابط دفع صالحاً.", statusCode: StatusCodes.Status502BadGateway);
 
@@ -224,31 +226,19 @@ public static class PayTabsIntegration
                     .ToListAsync(cancellationToken);
                 var attempt = paymentRows.FirstOrDefault(x =>
                     string.Equals(StringValue(Parse(x.Payload), "tranRef"), tranRef, StringComparison.Ordinal));
-                if (attempt is null)
-                {
-                    attempt = new ResourceRecord
-                    {
-                        Resource = "payments",
-                        Payload = JsonSerializer.Serialize(new
-                        {
-                            provider = "paytabs", mode = "test", profileId = configuredProfile,
-                            orderId = orderId.ToString(), tranRef, amount = callbackAmount.Value,
-                            currency = "SAR", status = isPaid ? "paid" : "failed",
-                            callbackReceivedAt = DateTimeOffset.UtcNow
-                        })
-                    };
-                    db.Records.Add(attempt);
-                }
-                else
-                {
-                    var attemptNode = JsonNode.Parse(attempt.Payload)!.AsObject();
-                    if (!string.Equals(StringValue(Parse(attempt.Payload), "orderId"), orderId.ToString(), StringComparison.OrdinalIgnoreCase))
-                        return Results.Conflict();
-                    attemptNode["status"] = isPaid ? "paid" : "failed";
-                    attemptNode["callbackReceivedAt"] = DateTimeOffset.UtcNow;
-                    attempt.Payload = attemptNode.ToJsonString();
-                    attempt.UpdatedAt = DateTimeOffset.UtcNow;
-                }
+                if (attempt is null) return Results.NotFound();
+                var attemptRoot = Parse(attempt.Payload);
+                if (!string.Equals(StringValue(attemptRoot, "orderId"), orderId.ToString(), StringComparison.OrdinalIgnoreCase)
+                    || DecimalValue(attemptRoot, "amount") != callbackAmount
+                    || !string.Equals(StringValue(attemptRoot, "currency"), "SAR", StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(StringValue(attemptRoot, "profileId"), configuredProfile, StringComparison.Ordinal))
+                    return Results.Conflict();
+
+                var attemptNode = JsonNode.Parse(attempt.Payload)!.AsObject();
+                attemptNode["status"] = isPaid ? "paid" : "failed";
+                attemptNode["callbackReceivedAt"] = DateTimeOffset.UtcNow;
+                attempt.Payload = attemptNode.ToJsonString();
+                attempt.UpdatedAt = DateTimeOffset.UtcNow;
 
                 if (isPaid && !string.Equals(StringValue(orderRoot, "paymentStatus"), "paid", StringComparison.OrdinalIgnoreCase))
                 {
