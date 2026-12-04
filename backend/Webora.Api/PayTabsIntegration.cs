@@ -73,8 +73,7 @@ public static class PayTabsIntegration
                 .ToListAsync(cancellationToken);
             var reusable = existingAttempt.FirstOrDefault(x =>
                 string.Equals(StringValue(Parse(x.Payload), "orderId"), orderId.ToString(), StringComparison.OrdinalIgnoreCase)
-                && string.Equals(StringValue(Parse(x.Payload), "status"), "pending", StringComparison.OrdinalIgnoreCase)
-                && x.CreatedAt > DateTimeOffset.UtcNow.AddMinutes(-15));
+                && string.Equals(StringValue(Parse(x.Payload), "status"), "pending", StringComparison.OrdinalIgnoreCase));
             if (reusable is not null)
             {
                 var reusablePayload = Parse(reusable.Payload);
