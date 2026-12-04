@@ -73,7 +73,9 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.Name = "__Host-WEBORA.Admin";
     o.Cookie.HttpOnly = true;
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    o.Cookie.SameSite = SameSiteMode.Strict;
+    // The storefront and API use separate onrender.com hosts; browsers classify these requests as cross-site.
+    // None is required for the credentialed cross-origin fetches; Secure remains mandatory.
+    o.Cookie.SameSite = SameSiteMode.None;
     o.Cookie.Path = "/";
     o.SlidingExpiration = true;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
