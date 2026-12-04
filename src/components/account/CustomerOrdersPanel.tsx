@@ -64,6 +64,7 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
   const [error, setError] = useState('')
   const [downloads, setDownloads] = useState<OrderDownload[]>([])
   const [downloadsLoading, setDownloadsLoading] = useState(false)
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null)
 
   const loadOrders = async () => {
     setLoading(true)
@@ -83,6 +84,33 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
   }
 
   useEffect(() => { void loadOrders() }, [])
+
+  const canRetryPayment = (order: CustomerOrder) => {
+    const payment = (order.paymentStatus ?? '').toLowerCase()
+    const status = (order.status ?? '').toLowerCase()
+    return payment !== 'paid' && payment !== 'refunded'
+      && status !== 'cancelled' && status !== 'refunded'
+      && ['not_started', 'pending', 'failed', ''].includes(payment)
+  }
+
+  const retryPayment = async (order: CustomerOrder) => {
+    if (!canRetryPayment(order) || payingOrderId) return
+    setPayingOrderId(order.id)
+    setError('')
+    try {
+      const response = await api.post<{ data: { sessionId: string; checkoutUrl: string } }>(
+        '/api/v1/payments/checkout-sessions',
+        { orderId: order.id },
+      )
+      const checkoutUrl = new URL(response.data.data.checkoutUrl)
+      if (checkoutUrl.protocol !== 'https:' || !response.data.data.sessionId)
+        throw new Error(t('رابط الدفع الذي أعادته البوابة غير صالح.', 'The payment provider returned an invalid checkout link.'))
+      window.location.assign(checkoutUrl.toString())
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('تعذر بدء محاولة الدفع. حاول مرة أخرى.', 'Could not start payment. Please try again.'))
+      setPayingOrderId(null)
+    }
+  }
 
   const openOrder = async (order: CustomerOrder) => {
     setDetailLoading(true)
@@ -137,6 +165,11 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
         {order.discount != null && <p><span>{t('الخصم', 'Discount')}</span><b>{money(order.discount)}</b></p>}
         <p className="grand-total"><span>{t('الإجمالي', 'Total')}</span><strong>{order.total == null ? '—' : money(order.total)}</strong></p>
       </div>
+      {canRetryPayment(order) && <div className="customer-order-payment-action">
+        <button onClick={() => void retryPayment(order)} disabled={payingOrderId !== null}>
+          {payingOrderId === order.id ? t('جارٍ تجهيز الدفع…', 'Preparing payment…') : t('إتمام الدفع الآن', 'Complete payment now')} ↗
+        </button>
+      </div>}
       <div className="customer-order-downloads">
         <h4>{t('ملفات التنزيل','Available downloads')}</h4>
         {order.paymentStatus?.toLowerCase() !== 'paid'
@@ -165,7 +198,10 @@ export function CustomerOrdersPanel({ compact = false, ar, t, money, onViewAll, 
       : orders.length === 0 ? <div className="customer-orders-state"><span>▤</span><h4>{t('لا توجد طلبات حتى الآن', 'No orders yet')}</h4><p>{t('ستظهر طلباتك هنا بعد تسجيلها في حسابك.', 'Your orders will appear here once they are placed and linked to your account.')}</p></div>
       : <div className="customer-orders-list">{visibleOrders.map(order => <article className="customer-order-card" key={order.id}>
         <div><span>{t('رقم الطلب', 'ORDER')} #{order.orderNumber}</span><strong>{order.total == null ? '—' : money(order.total)}</strong><small>{formatDate(order.createdAt, ar)}</small></div>
-        <div><b className={'customer-order-status status-' + order.status}>{statusLabel(order.status, ar)}</b><small>{t('عدد العناصر', 'Items')}: {order.itemsCount ?? order.items?.length ?? 0}</small><button onClick={() => compact ? onViewAll?.() : void openOrder(order)} disabled={detailLoading}>{compact ? t('عرض الطلبات', 'View orders') : detailLoading ? t('جارٍ الفتح…', 'Loading…') : t('التفاصيل', 'Details')} ↗</button></div>
+        <div><b className={'customer-order-status status-' + order.status}>{statusLabel(order.status, ar)}</b><small>{t('عدد العناصر', 'Items')}: {order.itemsCount ?? order.items?.length ?? 0}</small>{!compact && canRetryPayment(order) && <button className="customer-order-pay-button" onClick={() => void retryPayment(order)} disabled={payingOrderId !== null}>
+            {payingOrderId === order.id ? t('جارٍ التجهيز…', 'Preparing…') : t('إتمام الدفع', 'Pay now')} ↗
+          </button>}
+          <button onClick={() => compact ? onViewAll?.() : void openOrder(order)} disabled={detailLoading || payingOrderId !== null}>{compact ? t('عرض الطلبات', 'View orders') : detailLoading ? t('جارٍ الفتح…', 'Loading…') : t('التفاصيل', 'Details')} ↗</button></div>
       </article>)}</div>}
   </section>
 }
