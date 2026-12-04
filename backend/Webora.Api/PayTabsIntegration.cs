@@ -87,7 +87,15 @@ public static class PayTabsIntegration
             var customerName = StringValue(orderRoot, "customerName") ?? user.UserName ?? "WEBORA customer";
             var customerEmail = StringValue(orderRoot, "customerEmail") ?? user.Email ?? "";
             var customerPhone = StringValue(orderRoot, "phone") ?? "";
-            var customerCountry = StringValue(orderRoot, "country") ?? "SA";
+            var customerCountry = StringValue(orderRoot, "country") ?? "";
+            var customerDetails = new Dictionary<string, string>
+            {
+                ["name"] = customerName,
+                ["email"] = customerEmail,
+                ["phone"] = customerPhone
+            };
+            if (customerCountry.Length == 2 && customerCountry.All(char.IsLetter))
+                customerDetails["country"] = customerCountry.ToUpperInvariant();
             var cartDescription = "WEBORA order " + (StringValue(orderRoot, "orderNumber") ?? orderId.ToString("N"));
 
             var payload = new Dictionary<string, object?>
@@ -101,13 +109,7 @@ public static class PayTabsIntegration
                 ["cart_description"] = cartDescription,
                 ["callback"] = callbackUrl,
                 ["return"] = returnUrl,
-                ["customer_details"] = new
-                {
-                    name = customerName,
-                    email = customerEmail,
-                    phone = customerPhone,
-                    country = customerCountry
-                }
+                ["customer_details"] = customerDetails
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gatewayUri, "/payment/request"));
