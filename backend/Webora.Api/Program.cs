@@ -113,7 +113,18 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
 {
-    if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))
+    var isPayTabsServerCallback =
+        HttpMethods.IsPost(context.Request.Method)
+        && context.Request.Path.Equals("/api/v1/payments/callback", StringComparison.OrdinalIgnoreCase);
+    var isPayTabsBrowserReturn =
+        (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsPost(context.Request.Method))
+        && context.Request.Path.Equals("/api/v1/payments/return", StringComparison.OrdinalIgnoreCase);
+
+    // PayTabs callbacks are authenticated by their HMAC signature in the callback handler.
+    // The browser return endpoint only redirects and does not mutate payment/order state.
+    // Keep origin validation for every other state-changing request.
+    if (!isPayTabsServerCallback && !isPayTabsBrowserReturn
+        && (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method)))
     {
         var origin = context.Request.Headers.Origin.ToString();
         if (!string.IsNullOrEmpty(origin) && origins.Length > 0 && !origins.Contains(origin, StringComparer.OrdinalIgnoreCase))
