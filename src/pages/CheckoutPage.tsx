@@ -83,8 +83,8 @@ export function CheckoutPage() {
       setPendingOrderId(null)
       setCart([])
       window.location.assign(checkoutUrl.toString())
-    } catch {
-      setError(t(
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t(
         'تعذر حفظ طلبك حالياً. تحقق من تسجيل الدخول والسلة وحاول مرة أخرى.',
         'We could not save your order. Check your sign-in and cart, then try again.',
       ))

@@ -1270,14 +1270,32 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
     using (response)
     {
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        string? providerCode = null;
+        string? providerMessage = null;
+        try
+        {
+            using var diagnostic = JsonDocument.Parse(responseBody);
+            foreach (var key in new[] { "error_code", "code", "response_code" })
+                if (TryProperty(diagnostic.RootElement, key, out var value) && value.ValueKind == JsonValueKind.String)
+                { providerCode = value.GetString(); if (!string.IsNullOrWhiteSpace(providerCode)) break; }
+            foreach (var key in new[] { "error_message", "message", "description" })
+                if (TryProperty(diagnostic.RootElement, key, out var value) && value.ValueKind == JsonValueKind.String)
+                { providerMessage = value.GetString(); if (!string.IsNullOrWhiteSpace(providerMessage)) break; }
+        }
+        catch (JsonException) { /* Do not log the provider's raw response body. */ }
         if (!response.IsSuccessStatusCode)
         {
-            logger.LogWarning("PayTabs rejected a session request for order {OrderId} with status {Status}.", orderId, (int)response.StatusCode);
-            return Results.Problem("رفضت بوابة الدفع إنشاء جلسة الدفع. تحقق من إعدادات حساب PayTabs التجريبي.", statusCode: StatusCodes.Status502BadGateway);
+            logger.LogWarning("PayTabs rejected checkout for WEBORA order {OrderId}. HTTP {Status}; provider code {ProviderCode}; message {ProviderMessage}.",
+                orderId, (int)response.StatusCode, providerCode, providerMessage is { Length: > 400 } ? providerMessage[..400] : providerMessage);
+            return Results.Problem("رفضت بوابة الدفع إنشاء جلسة الدفع. راجع تفاصيل الخطأ في سجلات الخادم.", statusCode: StatusCodes.Status502BadGateway);
         }
         JsonDocument providerResponse;
         try { providerResponse = JsonDocument.Parse(responseBody); }
-        catch (JsonException) { return Results.Problem("أعادت بوابة الدفع استجابة غير مفهومة.", statusCode: StatusCodes.Status502BadGateway); }
+        catch (JsonException)
+        {
+            logger.LogWarning("PayTabs returned a non-JSON checkout response for WEBORA order {OrderId}.", orderId);
+            return Results.Problem("أعادت بوابة الدفع استجابة غير مفهومة.", statusCode: StatusCodes.Status502BadGateway);
+        }
         using (providerResponse)
         {
             var root = providerResponse.RootElement;
@@ -1285,7 +1303,15 @@ app.MapPost("/api/v1/payments/checkout-sessions", async (JsonElement input, Clai
             var tranRef = TryProperty(root, "tran_ref", out var tranValue) && tranValue.ValueKind == JsonValueKind.String ? tranValue.GetString() : null;
             if (!Uri.TryCreate(redirectUrl, UriKind.Absolute, out var checkoutUri)
                 || checkoutUri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(tranRef))
-                return Results.Problem("لم تُرجع بوابة الدفع رابط دفع صالحاً.", statusCode: StatusCodes.Status502BadGateway);
+            {
+                var code = TryProperty(root, "error_code", out var errorCode) ? errorCode.ToString()
+                    : TryProperty(root, "code", out var responseCode) ? responseCode.ToString() : null;
+                var message = TryProperty(root, "error_message", out var errorMessage) ? errorMessage.ToString()
+                    : TryProperty(root, "message", out var responseMessage) ? responseMessage.ToString() : null;
+                logger.LogWarning("PayTabs did not create a checkout URL for WEBORA order {OrderId}. Provider code {ProviderCode}; message {ProviderMessage}.",
+                    orderId, code, message is { Length: > 400 } ? message[..400] : message);
+                return Results.Problem("لم تُرجع بوابة الدفع رابط دفع صالحاً. راجع تفاصيل الخطأ في سجلات الخادم.", statusCode: StatusCodes.Status502BadGateway);
+            }
 
             var expiresAt = DateTimeOffset.UtcNow.AddMinutes(30);
             var attempt = new ResourceRecord
@@ -1376,6 +1402,13 @@ app.MapPost("/api/v1/payments/callback", async (HttpRequest request, AppDbContex
             return Results.Ok(new { received = true, alreadyProcessed = true });
 
         var paid = string.Equals(responseStatus, "A", StringComparison.OrdinalIgnoreCase);
+        if (!paid)
+        {
+            var responseCode = TryProperty(paymentResult, "response_code", out var callbackCode) ? callbackCode.ToString() : null;
+            var responseMessage = TryProperty(paymentResult, "response_message", out var callbackMessage) ? callbackMessage.ToString() : null;
+            logger.LogWarning("PayTabs payment was not approved for WEBORA order {OrderId}. Response status {ResponseStatus}; code {ResponseCode}; message {ResponseMessage}.",
+                orderId, responseStatus, responseCode, responseMessage is { Length: > 400 } ? responseMessage[..400] : responseMessage);
+        }
         var attemptJson = JsonNode.Parse(attempt.Payload)!.AsObject();
         attemptJson["status"] = paid ? "paid" : "failed";
         attemptJson["responseStatus"] = responseStatus;
